@@ -322,7 +322,7 @@ async function inline(q, env) {
 
 export default {
   async fetch(req, env, ctx) {
-    if (req.method !== "POST") return new Response("ok");
+        if (req.method !== "POST") return new Response("ok " + [!!env.SECRET, !!env.BOT_TOKEN, !!env.KV, !!env.BOT_USERNAME, !!env.OWNER_ID].join(",") + " L" + (env.SECRET ? env.SECRET.length : 0));
     if (req.headers.get("X-Telegram-Bot-Api-Secret-Token") !== env.SECRET) return new Response("no", { status: 403 });
     const u = await req.json();
     ctx.waitUntil(handle(u, env).catch(() => {}));
