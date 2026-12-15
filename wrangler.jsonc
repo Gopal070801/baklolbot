@@ -2,6 +2,6 @@
   "name": "baklolbot",
   "main": "worker.js",
   "compatibility_date": "2026-01-01",
-  "kv_namespaces": [{ "binding": "KV", "id": "YAHAN_NAMESPACE_ID" }],
+  "kv_namespaces": [{ "binding": "KV", "id": "f8a656ac702d4cea9f480b2ec341aef4" }],
   "vars": { "BOT_USERNAME": "mahabaklol_bot" }
 }
