@@ -193,6 +193,7 @@ async function isAdmin(env, chatId, userId) {
   return st === "creator" || st === "administrator";
 }
 const isOwnerOf = (rec, uid) => rec && String(rec.owner) === String(uid);
+const anon = (m) => !!(m.sender_chat && m.sender_chat.id === m.chat.id);
 const plansFor = (kind, rec) => (rec ? (rec.plan === "group" ? ["promax"] : []) : kind === "u" ? ["personal"] : ["group", "promax"]);
 
 async function invoice(env, kind, id, plan) {
@@ -338,9 +339,10 @@ async function custom(cmd, args, m, env, say) {
   const kind = priv ? "u" : "g", id = priv ? m.from.id : m.chat.id;
   const rec = await getPrem(env, kind, id);
   if (!rec) return say(priv ? "💎 Personal premium nahi hai. /premium dekh." : "💎 Is group mein premium nahi hai. /premium bhejke koi bhi member le sakta hai.");
-  if (kind === "g" && !isOwnerOf(rec, m.from.id)) {
-    if (cmd === "cadd") return say("🔒 Lines sirf premium khareedne wala add kar sakta hai.");
-    if (!(await isAdmin(env, m.chat.id, m.from.id))) return say("🔒 Sirf premium khareedne wala ya group admin.");
+  if   if (kind === "g" && !isOwnerOf(rec, m.from.id)) {
+    if (cmd === "cadd") return say(anon(m) ? "🕶️ Anonymous mode mein bot pehchaan nahi paata ki tu kaun hai. Admin settings mein 'Remain Anonymous' off karke dobara bhej." : "🔒 Lines sirf premium khareedne wala add kar sakta hai.");
+    if (!anon(m) && !(await isAdmin(env, m.chat.id, m.from.id))) return say("🔒 Sirf premium khareedne wala ya group admin.");
+                                        }
   }
   const P = PLANS[rec.plan];
   const key = `c:${kind}:${id}`;
