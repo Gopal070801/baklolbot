@@ -1,3 +1,5 @@
+const VER = "v8";
+
 const SEED = {
   pelo: { title: "😈 Pelo", lines: [
     "{t} tu pura ka pura ullu ka pattha hai 🦉",
@@ -75,15 +77,17 @@ const PLANS = {
 };
 const NOREFUND = "❌ <b>Non-refundable:</b> payment ke baad kisi bhi halat/circumstance mein refund nahi milega.";
 const BATCH = 10; // broadcast: har minute itne users ko promo jaata hai
+const SG_DAILY = 5; // ek user din mein max itni suggestions
 const CUSTOM_CMDS = new Set(["cadd", "cdel", "crm", "clist", "cshow"]);
 const BAD = /(https?:\/\/|www\.|t\.me|tg:\/\/|@)/i;
 
-const RESERVED = new Set(["start","help","id","please","wapas","optout","optin","sambandh","meter","premium","myplan","nopromo","yespromo","paysupport","terms","add","del","list","cats","newcat","rmcat","alias","title","export","set","sync","grant","revoke","refund","promo","promosend","promostat","promostop","cadd","cdel","crm","clist","cshow"]);
-const OWNER_CMDS = new Set(["add","del","list","cats","newcat","rmcat","alias","title","export","set","sync","grant","revoke","refund","promo","promosend","promostat","promostop"]);
+const RESERVED = new Set(["start","help","id","please","wapas","optout","optin","sambandh","meter","premium","myplan","phelp","suggest","cancel","nopromo","yespromo","paysupport","terms","panel","add","del","list","cats","newcat","rmcat","alias","title","export","set","sync","grant","revoke","refund","promo","promosend","promostat","promostop","cadd","cdel","crm","clist","cshow"]);
+const OWNER_CMDS = new Set(["panel","add","del","list","cats","newcat","rmcat","alias","title","export","set","sync","grant","revoke","refund","promo","promosend","promostat","promostop"]);
 const MENU = [
   ["start", "👋 Bot ke baare mein"],
   ["premium", "💎 Premium — apni custom commands"],
   ["myplan", "📋 Mera plan (private chat)"],
+  ["suggest", "💡 Nayi line suggest karo (private)"],
   ["sambandh", "💘 Sambandh % 🌚"],
   ["meter", "📊 Aaj ka meter"],
   ["please", "bhai muje rehne de 🤧🙏🏻"],
@@ -101,12 +105,20 @@ const mention = (u) => `<a href="tg://user?id=${u.id}">${esc(u.first_name || "Do
 const fmtDate = (ms) => new Date(ms).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", year: "numeric" });
 const price = (env, P) => (env.TEST_PRICE ? parseInt(env.TEST_PRICE) || P.stars : P.stars);
 const lim = (P) => (P.unl ? "∞" : P.cmds);
+const KB = (rows) => ({ inline_keyboard: rows });
+const B = (text, data) => ({ text, callback_data: data });
+const isOwner = (env, id) => !!env.OWNER_ID && String(id) === String(env.OWNER_ID);
+// anonymous admin / channel ke naam se bheja gaya message
+const anon = (m) => !!m.sender_chat || (m.from && m.from.id === 1087968824);
 const tg = (env, method, body) =>
   fetch(`https://api.telegram.org/bot${env.BOT_TOKEN}/${method}`, {
     method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body),
   });
 const jget = (env, k) => env.KV.get(k, "json");
 const jput = (env, k, v) => env.KV.put(k, JSON.stringify(v));
+const setState = (env, uid, st) => env.KV.put("st:" + uid, JSON.stringify(st), { expirationTtl: 600 });
+const getState = (env, uid) => jget(env, "st:" + uid);
+const clearState = (env, uid) => env.KV.delete("st:" + uid);
 
 // ---------- KV storage (cache 30s) ----------
 const C = { cats: null, t: 0, banks: {} };
@@ -192,8 +204,7 @@ async function isAdmin(env, chatId, userId) {
   const st = r.result && r.result.status;
   return st === "creator" || st === "administrator";
 }
-const isOwnerOf = (rec, uid) => rec && String(rec.owner) === String(uid);
-const anon = (m) => !!(m.sender_chat && m.sender_chat.id === m.chat.id);
+const isOwnerOf = (rec, uid) => !!rec && String(rec.owner) === String(uid);
 const plansFor = (kind, rec) => (rec ? (rec.plan === "group" ? ["promax"] : []) : kind === "u" ? ["personal"] : ["group", "promax"]);
 
 async function invoice(env, kind, id, plan) {
@@ -216,7 +227,20 @@ const planText = (env) =>
     `${P.scope === "u" ? "sirf tu use kar payega (kisi bhi group mein)" : "group ke sab log use karenge"}`
   ).join("\n\n");
 
-// payment ke baad buyer ko jaane wali poori info
+// premium commands ki poori explanation
+const premGuide = () =>
+  `<b>🛠 Custom commands kaise banaye</b>\n\n` +
+  `1️⃣ <b>/cadd naam</b>\nNaya command banata hai ya usme lines jodta hai. Command ke naam ke neeche naye line mein jitni lines chahiye likho (ek line = ek reply). {t} ki jagah tagged bande ka naam aata hai.\n<code>/cadd bakwas\n{t} aaj bohot udta hai\n{t} chai pila de yaar</code>\n\n` +
+  `2️⃣ <b>/clist</b>\nTere saare custom commands aur har ek mein kitni lines hain.\n\n` +
+  `3️⃣ <b>/cshow naam</b>\nUs command ki saari lines number ke saath dikhata hai (/cshow naam 2 = agla page).\n\n` +
+  `4️⃣ <b>/cdel naam 3 5-8</b>\nLine number 3 aur 5 se 8 tak hata deta hai (number /cshow se dekh).\n\n` +
+  `5️⃣ <b>/crm naam</b>\nPoora command hata deta hai.\n\n` +
+  `6️⃣ <b>/myplan</b>\nBot ke private chat mein apna plan, expiry aur commands ka use dekho.\n\n` +
+  `7️⃣ <b>/premium</b>\nStatus dekho ya upgrade karo.\n\n` +
+  `<b>▶️ Command chalana</b>\n/naam (kisi ke msg pe reply karke), /naam Rahul ya sirf /naam.\n\n` +
+  `<b>📋 Rules</b>\n• Naam a-z, 0-9, _ (2-20 akshar), bot ke commands se alag\n• Links aur @username allowed nahi\n• Maa-behen/jaati/dharm/sexual/spam lines = premium band, refund nahi\n• Manage kahan karna hai: Personal = bot ke private chat mein, Group = us group mein`;
+
+// payment/grant ke baad buyer ko jaane wali poori info
 function planInfo(P, kind, exp) {
   return (
     `🎉 <b>${P.icon} ${P.label} Premium on!</b>\n` +
@@ -227,24 +251,23 @@ function planInfo(P, kind, exp) {
     `• ${P.scope === "u" ? "Sirf tu inhe chala sakta hai (kisi bhi group mein)" : "Us group ke sab log inhe chala sakte hain"}\n` +
     `• Sponsored promo messages band\n` +
     (P.scope === "g" ? `• Tu Telegram admin/owner nahi bana, sirf bot ke custom commands control karta hai (lines sirf tu add kar sakta hai, group admins hata sakte hain)\n` : "") +
-    `\n<b>🛠 Commands</b>\n` +
-    `/cadd naam — naya command banao / lines jodo\n` +
-    `/clist — saare custom commands\n` +
-    `/cshow naam — lines dekho\n` +
-    `/cdel naam 3 5-8 — lines hatao\n` +
-    `/crm naam — poora command hatao\n` +
-    `/myplan — plan details (private chat mein)\n` +
-    `/premium — status / upgrade\n\n` +
-    `<b>📌 Example (ek hi message mein)</b>\n` +
-    `<code>/cadd bakwas\n{t} aaj bohot udta hai\n{t} chai pila de yaar</code>\n` +
-    `Phir <code>/bakwas</code> (reply ya naam ke saath) chalao.\n\n` +
-    `<b>📋 Rules</b>\n` +
-    `• ${kind === "u" ? "Ye commands bot ke private chat mein manage kar" : "Ye commands us group mein bhej jiske liye plan liya"}\n` +
-    `• {t} = tagged bande ka naam\n` +
-    `• Naam a-z, 0-9, _ (2-20 akshar)\n` +
-    `• Links aur @username allowed nahi\n` +
-    `• Maa-behen/jaati/dharm/sexual/spam lines = premium band, refund nahi`
+    `\n` + premGuide()
   );
+}
+
+async function welcome(env, kind, id, plan, exp, payer, who) {
+  const P = PLANS[plan];
+  const info = planInfo(P, kind, exp);
+  const dm = await (await tg(env, "sendMessage", { chat_id: payer, parse_mode: "HTML", text: info })).json();
+  if (kind === "g") {
+    await tg(env, "sendMessage", {
+      chat_id: id, parse_mode: "HTML",
+      text: `🎉 <b>${P.icon} ${P.label} Premium</b> is group mein on ho gaya (${fmtDate(exp)} tak)!\n${who} ab is group ke custom commands control karega. Commands dekhne ke liye: /clist` +
+        (dm.ok ? "\n(Poori details unke DM mein bhej di gayi hain.)" : ""),
+    });
+    if (!dm.ok) await tg(env, "sendMessage", { chat_id: id, parse_mode: "HTML", text: info });
+  }
+  return !!dm.ok;
 }
 
 async function precheck(q, env) {
@@ -273,47 +296,14 @@ async function paid(m, env) {
   if (kind === "g") await addOwnerGroup(env, m.from.id, id);
   const renew = sp.is_recurring && !sp.is_first_recurring;
 
-  if (renew) {
-    await tg(env, "sendMessage", { chat_id: m.chat.id, parse_mode: "HTML", text: `🔄 ${P.label} renew ho gaya — ${fmtDate(exp)} tak.` });
-  } else {
-    const info = planInfo(P, kind, exp);
-    const dm = await (await tg(env, "sendMessage", { chat_id: m.chat.id, parse_mode: "HTML", text: info })).json();
-    if (kind === "g") {
-      await tg(env, "sendMessage", {
-        chat_id: id, parse_mode: "HTML",
-        text: `🎉 <b>${P.icon} ${P.label} Premium</b> is group mein on ho gaya (${fmtDate(exp)} tak)!\n${mention(m.from)} ab is group ke custom commands control karega. Commands dekhne ke liye: /clist` +
-          (dm.ok ? "\n(Poori details unke DM mein bhej di gayi hain.)" : ""),
-      });
-      if (!dm.ok) await tg(env, "sendMessage", { chat_id: id, parse_mode: "HTML", text: info });
-    }
-  }
+  if (renew) await tg(env, "sendMessage", { chat_id: m.from.id, parse_mode: "HTML", text: `🔄 ${P.label} renew ho gaya — ${fmtDate(exp)} tak.` });
+  else await welcome(env, kind, id, plan, exp, m.from.id, mention(m.from));
 
   if (env.OWNER_ID)
     await tg(env, "sendMessage", {
       chat_id: env.OWNER_ID, parse_mode: "HTML",
       text: `💰 ${P.label} ${renew ? "renew" : "new"} • ${sp.total_amount}⭐ • user ${m.from.id}${m.from.username ? " @" + esc(m.from.username) : ""} • ${kind}:${id}\ncharge: <code>${esc(sp.telegram_payment_charge_id)}</code>`,
     });
-}
-
-async function callback(q, env) {
-  const ans = (text, alert) => tg(env, "answerCallbackQuery", { callback_query_id: q.id, ...(text ? { text, show_alert: !!alert } : {}) });
-  const mm = String(q.data || "").match(/^ack:(u|g):(-?\d+)$/);
-  if (!mm || !q.message) return ans();
-  const [, kind, id] = mm;
-  if (kind === "u" && String(q.from.id) !== id) return ans("Ye button tere liye nahi hai.", true);
-  const rec = await getPrem(env, kind, id);
-  if (kind === "g" && rec && !isOwnerOf(rec, q.from.id)) return ans("Is group ka premium kisi aur ke naam hai.", true);
-  const rows = [];
-  for (const p of plansFor(kind, rec)) {
-    const link = await invoice(env, kind, id, p);
-    if (link) rows.push([{ text: `${PLANS[p].icon} ${PLANS[p].label} — ${price(env, PLANS[p])}⭐/month`, url: link }]);
-  }
-  await ans();
-  return tg(env, "editMessageText", {
-    chat_id: q.message.chat.id, message_id: q.message.message_id, parse_mode: "HTML",
-    text: rows.length ? `💳 <b>Payment</b>\n${NOREFUND}\n\nPlan chun:` : "❌ Payment link nahi ban paya, thodi der baad /premium dobara bhej.",
-    ...(rows.length ? { reply_markup: { inline_keyboard: rows } } : {}),
-  });
 }
 
 async function regUser(env, id) {
@@ -327,7 +317,7 @@ async function findCustom(env, m, cmd) {
     const d = await jget(env, `c:g:${m.chat.id}`);
     if (d && d.cmds && has(d.cmds, cmd) && d.cmds[cmd].length) return d.cmds[cmd];
   }
-  if (await getPrem(env, "u", m.from.id)) {
+  if (!anon(m) && (await getPrem(env, "u", m.from.id))) {
     const d = await jget(env, `c:u:${m.from.id}`);
     if (d && d.cmds && has(d.cmds, cmd) && d.cmds[cmd].length) return d.cmds[cmd];
   }
@@ -339,10 +329,17 @@ async function custom(cmd, args, m, env, say) {
   const kind = priv ? "u" : "g", id = priv ? m.from.id : m.chat.id;
   const rec = await getPrem(env, kind, id);
   if (!rec) return say(priv ? "💎 Personal premium nahi hai. /premium dekh." : "💎 Is group mein premium nahi hai. /premium bhejke koi bhi member le sakta hai.");
-  if   if (kind === "g" && !isOwnerOf(rec, m.from.id)) {
-    if (cmd === "cadd") return say(anon(m) ? "🕶️ Anonymous mode mein bot pehchaan nahi paata ki tu kaun hai. Admin settings mein 'Remain Anonymous' off karke dobara bhej." : "🔒 Lines sirf premium khareedne wala add kar sakta hai.");
-    if (!anon(m) && !(await isAdmin(env, m.chat.id, m.from.id))) return say("🔒 Sirf premium khareedne wala ya group admin.");
-                                        }
+  if (kind === "g") {
+    let ctrl = isOwnerOf(rec, m.from.id);
+    const adm = !ctrl && (anon(m) || (await isAdmin(env, m.chat.id, m.from.id)));
+    if (!ctrl && rec.granted && adm) ctrl = true; // owner ne khud diya hua group: admins manage kar sakte hain
+    if (!ctrl) {
+      if (cmd === "cadd")
+        return say(anon(m)
+          ? "🕶️ Anonymous mode mein bot pehchaan nahi paata ki tu kaun hai. Admin settings mein 'Remain Anonymous' off karke dobara bhej."
+          : "🔒 Lines sirf premium khareedne wala add kar sakta hai.");
+      if (!adm) return say("🔒 Sirf premium khareedne wala ya group admin.");
+    }
   }
   const P = PLANS[rec.plan];
   const key = `c:${kind}:${id}`;
@@ -460,7 +457,8 @@ async function admin(cmd, args, env, say) {
     await jput(env, `p:${kind}:${id}`, { plan, exp, owner, granted: true });
     await markPrem(env, owner, exp);
     if (kind === "g") await addOwnerGroup(env, owner, id);
-    return say(`✅ ${kind}:${id} ko ${P.label} mila, ${d} din (${fmtDate(exp)} tak).`);
+    const dmOk = await welcome(env, kind, id, plan, exp, owner, `<a href="tg://user?id=${owner}">controller</a>`);
+    return say(`✅ ${kind}:${id} ko ${P.label} mila, ${d} din (${fmtDate(exp)} tak).${dmOk ? "\n📨 Info DM mein bhej di." : "\n⚠️ Info DM nahi ja payi (us user ne bot ko /start nahi kiya)."}`);
   }
 
   if (cmd === "revoke") {
@@ -492,16 +490,16 @@ async function admin(cmd, args, env, say) {
     const r = await (await tg(env, "sendMessage", promoBody(d, env.OWNER_ID))).json();
     if (!r.ok) return say("❌ Preview fail (HTML galat?): " + esc(r.description || ""));
     await jput(env, "bd", d);
-    return say("👆 Ye preview hai. Theek ho toh /promosend, warna dobara /promo.");
+    return say("👆 Ye preview hai. Theek ho toh Send dabao (ya /promosend), warna dobara draft bhejo.");
   }
 
   if (cmd === "promosend") {
     const d = await jget(env, "bd");
-    if (!d) return say("Pehle /promo se draft bana.");
+    if (!d) return say("Pehle promo draft bana.");
     const cur = await jget(env, "bc");
-    if (cur && cur.status === "running") return say("Ek broadcast chal raha hai. /promostat ya /promostop.");
+    if (cur && cur.status === "running") return say("Ek broadcast chal raha hai. Status/Stop dekh.");
     await jput(env, "bc", { ...d, status: "running", cursor: null, sent: 0, fail: 0, skip: 0, started: Date.now() });
-    return say(`🚀 Broadcast shuru. Har minute ~${BATCH} users ko jaata hai. /promostat se dekh.`);
+    return say(`🚀 Broadcast shuru. Har minute ~${BATCH} users ko jaata hai.`);
   }
 
   if (cmd === "promostat") {
@@ -530,12 +528,12 @@ async function admin(cmd, args, env, say) {
 
   if (cmd === "newcat") {
     if (!okName(name) || has(c.cats, name) || has(c.alias, name))
-      return say("Naam galat ya pehle se hai. Format: /newcat naam 😡 Title");
+      return say("Naam galat ya pehle se hai. Format: naam Title (naam: a-z, 0-9, _)");
     c.cats[name] = { title: tail || name };
     await saveLines(env, name, []);
     await saveCats(env, c);
     await sync(env, c);
-    return say(`✅ /${name} ban gaya. Ab /add ${name} se lines daal.`);
+    return say(`✅ /${name} ban gaya. Ab uske andar lines add kar.`);
   }
 
   if (cmd === "alias") {
@@ -556,7 +554,7 @@ async function admin(cmd, args, env, say) {
     const have = new Set(lines);
     const add = [];
     for (const l of inputLines()) if (!have.has(l)) { have.add(l); add.push(l); }
-    if (!add.length) return say("Koi nayi line nahi mili. Format:\n/add pelo\n{t} line 1\n{t} line 2");
+    if (!add.length) return say("Koi nayi line nahi mili (ya sab pehle se hain).");
     const all = [...lines, ...add].slice(0, 3000);
     await saveLines(env, name, all);
     return say(`✅ ${add.length} line add. /${name} mein total: ${all.length}`);
@@ -593,7 +591,7 @@ async function admin(cmd, args, env, say) {
   }
 
   if (cmd === "title") {
-    if (!tail) return say("Format: /title pelo 😈 Naya Naam");
+    if (!tail) return say("Title khaali hai.");
     c.cats[name].title = tail.slice(0, 40);
     await saveCats(env, c);
     await sync(env, c);
@@ -612,6 +610,303 @@ async function admin(cmd, args, env, say) {
   }
 }
 
+// ---------- suggestions (/suggest) ----------
+function sgCard(sid, rec) {
+  return {
+    text: `💡 <b>Nayi suggestion</b>\nFrom: ${esc(rec.name || "user")}${rec.un ? " @" + esc(rec.un) : ""} (<code>${rec.uid}</code>)\n\n${esc(rec.text)}`,
+    rows: [[B("✏️ Edit", "sge:" + sid), B("➕ Add", "sga:" + sid)], [B("🗑 Reject", "sgx:" + sid)]],
+  };
+}
+
+async function doSuggest(env, from, text, reply) {
+  if (!env.OWNER_ID) return reply("⚠️ Abhi suggestions on nahi hain.");
+  const day = new Date().toISOString().slice(0, 10);
+  const nk = `sgn:${from.id}:${day}`;
+  const n = parseInt(await env.KV.get(nk)) || 0;
+  if (n >= SG_DAILY) return reply(`Aaj ki limit (${SG_DAILY} suggestions) poori ho gayi. Kal phir try kar 🙏`);
+  const lines = String(text).split("\n").map(clean).filter(Boolean).slice(0, 5);
+  if (!lines.length) return reply("Line khaali hai. Dobara bhej.");
+  if (lines.some((l) => BAD.test(l))) return reply("❌ Links aur @username allowed nahi hain. Dobara bhej.");
+  const sid = Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36);
+  const rec = { text: lines.join("\n"), uid: from.id, name: from.first_name || "", un: from.username || "" };
+  await env.KV.put("sg:" + sid, JSON.stringify(rec), { expirationTtl: 30 * 86400 });
+  await env.KV.put(nk, String(n + 1), { expirationTtl: 86400 });
+  const card = sgCard(sid, rec);
+  const r = await (await tg(env, "sendMessage", { chat_id: env.OWNER_ID, parse_mode: "HTML", text: card.text, reply_markup: KB(card.rows) })).json();
+  if (!r.ok) return reply("⚠️ Suggestion abhi pahunch nahi paayi, thodi der baad try kar.");
+  return reply("✅ Suggestion bhej di! Owner approve karega toh bank mein add ho jayegi. Thanks 🙏");
+}
+
+// ---------- owner panel (buttons) ----------
+const MAIN = {
+  text: "🛠 <b>Admin Panel</b>\nSab kuch buttons se kar sakte ho. (Purane text commands bhi chalte hain.)",
+  rows: [
+    [B("📚 Categories", "pn:c"), B("➕ New category", "pn:nc")],
+    [B("💎 Premium", "pn:pm"), B("📢 Promo", "pn:pr")],
+    [B("🔄 Sync menu", "pn:sy")],
+  ],
+};
+
+async function catsMenu(env) {
+  const c = await getCats(env);
+  const names = Object.keys(c.cats);
+  const rows = [];
+  for (let i = 0; i < names.length; i += 2)
+    rows.push(names.slice(i, i + 2).map((k) => B(String(c.cats[k].title || k).slice(0, 20), "ct:" + k)));
+  rows.push([B("⬅️ Back", "pn:m")]);
+  return { text: `📚 <b>Categories</b> (${names.length})\nCategory chun:`, rows };
+}
+
+async function catMenu(env, k) {
+  const c = await getCats(env);
+  if (!has(c.cats, k)) return { text: "Category nahi mili.", rows: [[B("⬅️ Back", "pn:c")]] };
+  const l = await getLines(env, k, true);
+  const al = Object.keys(c.alias).filter((a) => c.alias[a] === k).map((a) => "/" + a).join(" ");
+  return {
+    text: `📚 <b>/${k}</b> — ${esc(c.cats[k].title)}\n${l.length} lines${al ? " • alias: " + al : ""}`,
+    rows: [
+      [B("➕ Add lines", "ad:" + k), B("📄 Lines / Delete", `bl:${k}:1`)],
+      [B("📤 Export", "ex:" + k), B("✏️ Title", "ti:" + k)],
+      [B("🔗 Alias", "al:" + k), B("🗑 Remove category", "rc:" + k)],
+      [B("⬅️ Back", "pn:c")],
+    ],
+  };
+}
+
+async function linesView(env, k, page) {
+  const lines = await getLines(env, k, true);
+  if (!lines.length) return { text: `📄 <b>/${k}</b>: abhi koi line nahi.`, rows: [[B("⬅️ Back", "ct:" + k)]] };
+  const per = 10, pages = Math.max(1, Math.ceil(lines.length / per));
+  page = Math.min(Math.max(1, page), pages);
+  const start = (page - 1) * per;
+  const slice = lines.slice(start, start + per);
+  const text = `📄 <b>/${k}</b> — page ${page}/${pages} (${lines.length} lines)\nNumber wala 🗑 dabao = wo line delete.\n\n` +
+    slice.map((l, i) => `${start + i + 1}. ${esc(l.slice(0, 80))}`).join("\n");
+  const nums = slice.map((_, i) => B(`🗑 ${start + i + 1}`, `bd:${k}:${start + i + 1}:${page}`));
+  const rows = [];
+  for (let i = 0; i < nums.length; i += 5) rows.push(nums.slice(i, i + 5));
+  const nav = [];
+  if (page > 1) nav.push(B("◀️", `bl:${k}:${page - 1}`));
+  if (page < pages) nav.push(B("▶️", `bl:${k}:${page + 1}`));
+  if (nav.length) rows.push(nav);
+  rows.push([B("⬅️ Back", "ct:" + k)]);
+  return { text, rows };
+}
+
+async function ownerCb(q, env) {
+  const ans = (text, alert) => tg(env, "answerCallbackQuery", { callback_query_id: q.id, ...(text ? { text, show_alert: !!alert } : {}) });
+  if (!isOwner(env, q.from.id)) return ans("🔒 Sirf owner.", true);
+  if (!q.message) return ans();
+  const [k, a, b] = String(q.data || "").split(":");
+  const uid = q.from.id;
+  const chat = q.message.chat.id, mid = q.message.message_id;
+  const edit = (text, rows) => tg(env, "editMessageText", {
+    chat_id: chat, message_id: mid, text: String(text).slice(0, 4000), parse_mode: "HTML",
+    link_preview_options: { is_disabled: true }, reply_markup: KB(rows || []),
+  });
+  const sendNew = (text, rows) => tg(env, "sendMessage", {
+    chat_id: chat, text: String(text).slice(0, 4000), parse_mode: "HTML", link_preview_options: { is_disabled: true },
+    ...(rows ? { reply_markup: KB(rows) } : {}),
+  });
+  const run = async (cmd, args) => { const out = []; await admin(cmd, args, env, (t) => { out.push(t); }); return out.join("\n"); };
+  await ans();
+  await clearState(env, uid);
+
+  switch (k) {
+    // ----- suggestions -----
+    case "sga": {
+      const rec = await jget(env, "sg:" + a);
+      if (!rec) return edit("⌛ Ye suggestion ab available nahi hai.");
+      const c = await getCats(env);
+      const names = Object.keys(c.cats);
+      const rows = [];
+      for (let i = 0; i < names.length; i += 2)
+        rows.push(names.slice(i, i + 2).map((n) => B(String(c.cats[n].title || n).slice(0, 20), `sgc:${a}:${n}`)));
+      rows.push([B("⬅️ Back", "sgb:" + a)]);
+      return edit(sgCard(a, rec).text + "\n\n📚 <b>Kis category mein add karu?</b>", rows);
+    }
+    case "sgb": {
+      const rec = await jget(env, "sg:" + a);
+      if (!rec) return edit("⌛ Ye suggestion ab available nahi hai.");
+      const card = sgCard(a, rec);
+      return edit(card.text, card.rows);
+    }
+    case "sgc": {
+      const rec = await jget(env, "sg:" + a);
+      if (!rec) return edit("⌛ Ye suggestion ab available nahi hai.");
+      const c = await getCats(env);
+      if (!has(c.cats, b)) return edit("Category nahi mili.", [[B("⬅️ Back", "sgb:" + a)]]);
+      const lines = await getLines(env, b, true);
+      const have = new Set(lines);
+      const add = [];
+      for (const l of rec.text.split("\n").map(clean).filter(Boolean)) if (!have.has(l)) { have.add(l); add.push(l); }
+      if (add.length) await saveLines(env, b, [...lines, ...add].slice(0, 3000));
+      await env.KV.delete("sg:" + a);
+      if (add.length && rec.uid)
+        await tg(env, "sendMessage", { chat_id: rec.uid, parse_mode: "HTML", text: `🎉 Teri suggestion <b>/${b}</b> mein add ho gayi! Thanks 🙏` });
+      return edit(`✅ ${add.length ? add.length + " line add ho gayi" : "Ye line pehle se thi"} → <b>/${b}</b> (total ${lines.length + add.length})\n\n${esc(rec.text)}`, [[B("🛠 Panel", "pn:m")]]);
+    }
+    case "sge": {
+      const rec = await jget(env, "sg:" + a);
+      if (!rec) return edit("⌛ Ye suggestion ab available nahi hai.");
+      await setState(env, uid, { a: "sgedit", sid: a });
+      return sendNew(`✏️ <b>Edit</b>\nNeeche wali line copy karke edit kar, phir mujhe bhej:\n\n<code>${esc(rec.text)}</code>\n\nCancel: /cancel`);
+    }
+    case "sgx": {
+      const rec = await jget(env, "sg:" + a);
+      await env.KV.delete("sg:" + a);
+      return edit("🗑 Reject kar di." + (rec ? "\n\n" + esc(rec.text) : ""));
+    }
+
+    // ----- panel navigation -----
+    case "pn": {
+      if (a === "m") return edit(MAIN.text, MAIN.rows);
+      if (a === "c") { const v = await catsMenu(env); return edit(v.text, v.rows); }
+      if (a === "nc") {
+        await setState(env, uid, { a: "nc" });
+        return edit("➕ <b>Nayi category</b>\nEk message bhej: <code>naam Title</code>\nExample: <code>jugaad 🛠 Jugaad</code>\n(naam: a-z, 0-9, _)", [[B("❌ Cancel", "pn:m")]]);
+      }
+      if (a === "sy") return edit(await run("sync", ""), [[B("⬅️ Back", "pn:m")]]);
+      if (a === "pm")
+        return edit("💎 <b>Premium</b>\nKya karna hai?", [
+          [B("🎁 Personal do", "gp:personal"), B("🎁 Group do", "gp:group")],
+          [B("🎁 Pro Max do", "gp:promax"), B("🚫 Revoke", "rv:x")],
+          [B("💸 Refund", "rf:x")],
+          [B("⬅️ Back", "pn:m")],
+        ]);
+      if (a === "pr")
+        return edit("📢 <b>Promo</b>\nPehle draft banao (preview aayega), phir Send.", [
+          [B("📝 New draft", "pd:x"), B("🚀 Send draft", "ps:x")],
+          [B("📊 Status", "pt:x"), B("⏹ Stop", "px:x")],
+          [B("⬅️ Back", "pn:m")],
+        ]);
+      return;
+    }
+
+    // ----- category -----
+    case "ct": { const v = await catMenu(env, a); return edit(v.text, v.rows); }
+    case "ad":
+      await setState(env, uid, { a: "ad", c: a });
+      return edit(`➕ <b>/${a}</b> mein lines bhej.\nEk line = ek reply. {t} = naam ki jagah. Ek hi message mein kai lines bhej sakte ho.`, [[B("❌ Cancel", "ct:" + a)]]);
+    case "ti":
+      await setState(env, uid, { a: "ti", c: a });
+      return edit(`✏️ <b>/${a}</b> ka naya title bhej (emoji ke saath).\nExample: <code>😈 Pelo</code>`, [[B("❌ Cancel", "ct:" + a)]]);
+    case "al":
+      await setState(env, uid, { a: "al", c: a });
+      return edit(`🔗 <b>/${a}</b> ka alias bhej (ek shabd, a-z/0-9/_).\nExample: <code>gussa</code> → /gussa bhi /${a} jaisa chalega.`, [[B("❌ Cancel", "ct:" + a)]]);
+    case "rc":
+      return edit(`🗑 <b>/${a}</b> poori delete karni hai? Saari lines jaayengi.`, [[B("✅ Haan, delete", "rcy:" + a), B("⬅️ Nahi", "ct:" + a)]]);
+    case "rcy": return edit(await run("rmcat", `${a} haan`), [[B("📚 Categories", "pn:c")]]);
+    case "ex": return sendNew(await run("export", a), [[B("⬅️ Back", "ct:" + a)]]);
+    case "bl": { const v = await linesView(env, a, parseInt(b) || 1); return edit(v.text, v.rows); }
+    case "bd": {
+      const n = parseInt(b), page = parseInt(String(q.data).split(":")[3]) || 1;
+      const lines = await getLines(env, a, true);
+      if (n >= 1 && n <= lines.length) { lines.splice(n - 1, 1); await saveLines(env, a, lines); }
+      const v = await linesView(env, a, page);
+      return edit(v.text, v.rows);
+    }
+
+    // ----- premium -----
+    case "gp": {
+      const P = PLANS[a];
+      if (!P) return;
+      await setState(env, uid, { a: "gr", plan: a });
+      return edit(`🎁 <b>${P.label}</b> do\n` + (P.scope === "u"
+        ? "Ek message bhej: <code>USER_ID din</code>\nExample: <code>123456789 30</code>"
+        : "Ek message bhej: <code>GROUP_CHAT_ID din</code>\nExample: <code>-1001234567890 30</code>\n(Chat ID ke liye group mein /id bhej)"), [[B("❌ Cancel", "pn:pm")]]);
+    }
+    case "rv":
+      await setState(env, uid, { a: "rv" });
+      return edit("🚫 Revoke: <code>u USER_ID</code> ya <code>g GROUP_CHAT_ID</code> bhej.", [[B("❌ Cancel", "pn:pm")]]);
+    case "rf":
+      await setState(env, uid, { a: "rf" });
+      return edit("💸 Refund: <code>USER_ID CHARGE_ID</code> bhej (charge id payment alert mein milta hai).", [[B("❌ Cancel", "pn:pm")]]);
+
+    // ----- promo -----
+    case "pd":
+      await setState(env, uid, { a: "pd" });
+      return edit("📝 Promo message bhej (HTML chalega).\nAakhri line mein button: <code>BTN: Text | https://link</code>", [[B("❌ Cancel", "pn:pr")]]);
+    case "ps": return edit(await run("promosend", ""), [[B("📢 Promo menu", "pn:pr")]]);
+    case "pt": return edit(await run("promostat", ""), [[B("📢 Promo menu", "pn:pr")]]);
+    case "px": return edit(await run("promostop", ""), [[B("📢 Promo menu", "pn:pr")]]);
+  }
+}
+
+async function callback(q, env) {
+  const d = String(q.data || "");
+  if (!d.startsWith("ack:")) return ownerCb(q, env);
+  const ans = (text, alert) => tg(env, "answerCallbackQuery", { callback_query_id: q.id, ...(text ? { text, show_alert: !!alert } : {}) });
+  const mm = d.match(/^ack:(u|g):(-?\d+)$/);
+  if (!mm || !q.message) return ans();
+  const [, kind, id] = mm;
+  if (kind === "u" && String(q.from.id) !== id) return ans("Ye button tere liye nahi hai.", true);
+  const rec = await getPrem(env, kind, id);
+  if (kind === "g" && rec && !isOwnerOf(rec, q.from.id)) return ans("Is group ka premium kisi aur ke naam hai.", true);
+  const rows = [];
+  for (const p of plansFor(kind, rec)) {
+    const link = await invoice(env, kind, id, p);
+    if (link) rows.push([{ text: `${PLANS[p].icon} ${PLANS[p].label} — ${price(env, PLANS[p])}⭐/month`, url: link }]);
+  }
+  await ans();
+  return tg(env, "editMessageText", {
+    chat_id: q.message.chat.id, message_id: q.message.message_id, parse_mode: "HTML",
+    text: rows.length ? `💳 <b>Payment</b>\n${NOREFUND}\n\nPlan chun:` : "❌ Payment link nahi ban paya, thodi der baad /premium dobara bhej.",
+    ...(rows.length ? { reply_markup: { inline_keyboard: rows } } : {}),
+  });
+}
+
+// private chat mein plain text (command nahi) — pending state ke hisaab se
+async function textInput(m, env) {
+  const st = await getState(env, m.from.id);
+  if (!st) return;
+  const send = (text, rows) => tg(env, "sendMessage", {
+    chat_id: m.chat.id, text: String(text).slice(0, 4000), parse_mode: "HTML", link_preview_options: { is_disabled: true },
+    ...(rows ? { reply_markup: KB(rows) } : {}),
+  });
+
+  if (st.a === "suggest") {
+    await clearState(env, m.from.id);
+    return doSuggest(env, m.from, m.text, (t) => send(t));
+  }
+  if (!isOwner(env, m.from.id)) return;
+  await clearState(env, m.from.id);
+
+  const t = m.text.trim();
+  const out = [];
+  const say = (x) => { out.push(x); };
+  const back = [[B("🛠 Panel", "pn:m")]];
+  const catBack = (c) => [[B(`⬅️ /${c}`, "ct:" + c), B("🛠 Panel", "pn:m")]];
+
+  switch (st.a) {
+    case "sgedit": {
+      const rec = await jget(env, "sg:" + st.sid);
+      if (!rec) return send("⌛ Ye suggestion ab available nahi hai.");
+      const txt = m.text.split("\n").map(clean).filter(Boolean).slice(0, 10).join("\n");
+      if (!txt) return send("Text khaali hai. Dobara Edit dabao.");
+      rec.text = txt;
+      await env.KV.put("sg:" + st.sid, JSON.stringify(rec), { expirationTtl: 30 * 86400 });
+      const card = sgCard(st.sid, rec);
+      return send("✏️ Edit ho gaya:\n\n" + card.text, card.rows);
+    }
+    case "ad": await admin("add", `${st.c}\n${m.text}`, env, say); return send(out.join("\n"), catBack(st.c));
+    case "ti": await admin("title", `${st.c} ${t.split("\n")[0]}`, env, say); return send(out.join("\n"), catBack(st.c));
+    case "al": await admin("alias", `${t.split(/\s+/)[0].toLowerCase()} ${st.c}`, env, say); return send(out.join("\n"), catBack(st.c));
+    case "nc": await admin("newcat", t.split("\n")[0], env, say); return send(out.join("\n"), back);
+    case "gr": {
+      const P = PLANS[st.plan];
+      const [id, days] = t.split(/\s+/);
+      await admin("grant", `${P.scope} ${id} ${st.plan} ${days || 30}`, env, say);
+      return send(out.join("\n"), back);
+    }
+    case "rv": await admin("revoke", t, env, say); return send(out.join("\n"), back);
+    case "rf": await admin("refund", t, env, say); return send(out.join("\n"), back);
+    case "pd":
+      await admin("promo", m.text.trim(), env, say);
+      return send(out.join("\n"), [[B("🚀 Send now", "ps:x"), B("📢 Promo menu", "pn:pr")]]);
+  }
+}
+
 // ---------- main handler ----------
 async function handle(u, env) {
   if (u.inline_query) return inline(u.inline_query, env);
@@ -621,7 +916,7 @@ async function handle(u, env) {
   if (m && m.from && m.successful_payment) return paid(m, env);
   if (!m || !m.text || !m.from) return;
   const x = m.text.match(/^\/(\w+)(?:@(\w+))?(?:\s+([\s\S]*))?$/);
-  if (!x) return;
+  if (!x) return m.chat.type === "private" ? textInput(m, env) : undefined;
   if (x[2] && env.BOT_USERNAME && x[2].toLowerCase() !== env.BOT_USERNAME.toLowerCase()) return;
   let cmd = x[1].toLowerCase();
   const args = (x[3] || "").trim();
@@ -637,10 +932,24 @@ async function handle(u, env) {
 
   if (m.chat.type === "private") await regUser(env, m.from.id);
 
-  if (cmd === "id") return send(`Tera ID: <code>${m.from.id}</code>\nChat ID: <code>${m.chat.id}</code>`, null, true);
+  if (cmd === "id") return send(`Tera ID: <code>${m.from.id}</code>\nChat ID: <code>${m.chat.id}</code>\nBuild: ${VER}`, null, true);
+
+  if (cmd === "cancel") { await clearState(env, m.from.id); return send("✅ Cancel kar diya.", null, true); }
+
+  if (cmd === "suggest") {
+    if (m.chat.type !== "private") return send(`💡 Suggestion bot ke private chat mein bhejte hain: https://t.me/${env.BOT_USERNAME || "bot"}`, undefined, true);
+    if (args) return doSuggest(env, m.from, args, (t) => send(t, null, true));
+    await setState(env, m.from.id, { a: "suggest" });
+    return send(
+      "💡 <b>Nayi line suggest karo</b>\nAb apni line bhej (ek message mein max 5 lines, ek line = ek suggestion).\n{t} likhega toh wahan tagged bande ka naam aayega.\nExample: <code>{t} tu toh chalta phirta meme hai 😂</code>\n\nRules: gaali-galoch (maa-behen/jaati/dharm/sexual) nahi, links aur @username nahi. Owner approve karega toh bank mein add hogi.\nCancel: /cancel",
+      null, true
+    );
+  }
+
+  if (cmd === "phelp") return send(premGuide(), undefined, true);
 
   if (OWNER_CMDS.has(cmd)) {
-    if (String(m.from.id) !== String(env.OWNER_ID)) {
+    if (!isOwner(env, m.from.id)) {
       if (m.chat.type !== "private") return;
       return send(
         (env.OWNER_ID ? "🔒 Ye commands sirf owner ke liye hain." : "⚠️ OWNER_ID secret set nahi hai.") +
@@ -649,6 +958,7 @@ async function handle(u, env) {
       );
     }
     if (m.chat.type !== "private") return send("Ye commands sirf private chat mein chalte hain.", null, true);
+    if (cmd === "panel") return send(MAIN.text, null, true, KB(MAIN.rows));
     return admin(cmd, args, env, (t) => send(t, null, true));
   }
 
@@ -696,7 +1006,7 @@ async function handle(u, env) {
     const us = await env.KV.getWithMetadata("usr:" + m.from.id);
     const np = us && us.metadata && us.metadata.np;
     out.push(`📢 Promo messages: ${pu || grows.length ? "band (premium ki wajah se)" : np ? "band (/yespromo se on)" : "on (/nopromo se band)"}`);
-    out.push("💎 Kharidne/upgrade: /premium");
+    out.push("💎 Kharidne/upgrade: /premium  •  Commands ki explanation: /phelp");
     return send(out.join("\n\n"), undefined, true);
   }
 
@@ -711,7 +1021,7 @@ async function handle(u, env) {
       const P = PLANS[rec.plan];
       txt = `✅ <b>Active: ${P.label}</b> — ${fmtDate(rec.exp)} tak (auto-renew)\n` +
         (kind === "g" ? `Controller: <a href="tg://user?id=${rec.owner}">premium owner</a>\n` : "") +
-        (mine ? "Manage: /cadd /clist /cshow /cdel /crm\nDetails: /myplan (private mein)" : "Is group mein premium pehle se chalu hai. /clist se custom commands dekh sakte ho.");
+        (mine ? "Manage: /cadd /clist /cshow /cdel /crm\nExplanation: /phelp • Details: /myplan (private mein)" : "Is group mein premium pehle se chalu hai. /clist se custom commands dekh sakte ho.");
       if (plans.length) txt += `\n\n⬆️ Pro Max upgrade: ${price(env, PLANS.promax)}⭐/month. Upgrade ke baad purana Group subscription Telegram ki Stars subscriptions list se cancel kar dena, warna dono kat-te rahenge.\n${NOREFUND}`;
     } else {
       txt = `💎 <b>Masti Premium</b>\nApni custom commands banao, jo tere hi lines se chalengi.\n\n${planText(env)}\n\n🚫 Premium users ko sponsored promo messages nahi aate.\n` +
@@ -736,6 +1046,7 @@ async function handle(u, env) {
       `<b>🎲 Extra</b>\n` +
       `/meter — aaj ka pagalpan, aalas, ishq, akal meter\n` +
       `/sambandh — do naam ka ship % 💘\n` +
+      `/suggest — nayi line suggest karo (private mein) 💡\n` +
       `/premium — apni custom commands banao 💎\n` +
       `/myplan — mera plan (private mein)\n\n` +
       `<b>📌 Use kaise kare</b>\n` +
@@ -751,7 +1062,7 @@ async function handle(u, env) {
 
   if (cmd === "help") {
     const list = Object.keys(c.cats).map((k) => "/" + k).join(" ");
-    return send(`👋 <b>Masti Bot</b>\nKisi ke message par reply karke ya naam likh ke command de:\n${list}\n\n/meter naam  •  /sambandh naam1 naam2  •  /premium 💎  •  /myplan\nBina add kiye kisi bhi chat mein: <code>@${env.BOT_USERNAME || "bot"} naam</code>\n\nBot apne upar nahi chahiye? /please  (wapas: /wapas)`);
+    return send(`👋 <b>Masti Bot</b>\nKisi ke message par reply karke ya naam likh ke command de:\n${list}\n\n/meter naam  •  /sambandh naam1 naam2  •  /suggest 💡  •  /premium 💎  •  /myplan\nBina add kiye kisi bhi chat mein: <code>@${env.BOT_USERNAME || "bot"} naam</code>\n\nBot apne upar nahi chahiye? /please  (wapas: /wapas)`);
   }
 
   if (cmd === "please" || cmd === "optout" || cmd === "wapas" || cmd === "optin") {
