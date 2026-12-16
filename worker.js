@@ -192,6 +192,7 @@ async function isAdmin(env, chatId, userId) {
   const st = r.result && r.result.status;
   return st === "creator" || st === "administrator";
 }
+const isOwnerOf = (rec, uid) => rec && String(rec.owner) === String(uid);
 const plansFor = (kind, rec) => (rec ? (rec.plan === "group" ? ["promax"] : []) : kind === "u" ? ["personal"] : ["group", "promax"]);
 
 async function invoice(env, kind, id, plan) {
@@ -214,13 +215,47 @@ const planText = (env) =>
     `${P.scope === "u" ? "sirf tu use kar payega (kisi bhi group mein)" : "group ke sab log use karenge"}`
   ).join("\n\n");
 
+// payment ke baad buyer ko jaane wali poori info
+function planInfo(P, kind, exp) {
+  return (
+    `🎉 <b>${P.icon} ${P.label} Premium on!</b>\n` +
+    `📅 ${fmtDate(exp)} tak • auto-renew • non-refundable\n\n` +
+    `<b>✨ Tujhe kya mila</b>\n` +
+    `• ${P.unl ? `Unlimited custom commands (fair use, max ${P.cmds})` : `${P.cmds} custom commands`}\n` +
+    `• Har command mein ${P.lines} lines tak\n` +
+    `• ${P.scope === "u" ? "Sirf tu inhe chala sakta hai (kisi bhi group mein)" : "Us group ke sab log inhe chala sakte hain"}\n` +
+    `• Sponsored promo messages band\n` +
+    (P.scope === "g" ? `• Tu Telegram admin/owner nahi bana, sirf bot ke custom commands control karta hai (lines sirf tu add kar sakta hai, group admins hata sakte hain)\n` : "") +
+    `\n<b>🛠 Commands</b>\n` +
+    `/cadd naam — naya command banao / lines jodo\n` +
+    `/clist — saare custom commands\n` +
+    `/cshow naam — lines dekho\n` +
+    `/cdel naam 3 5-8 — lines hatao\n` +
+    `/crm naam — poora command hatao\n` +
+    `/myplan — plan details (private chat mein)\n` +
+    `/premium — status / upgrade\n\n` +
+    `<b>📌 Example (ek hi message mein)</b>\n` +
+    `<code>/cadd bakwas\n{t} aaj bohot udta hai\n{t} chai pila de yaar</code>\n` +
+    `Phir <code>/bakwas</code> (reply ya naam ke saath) chalao.\n\n` +
+    `<b>📋 Rules</b>\n` +
+    `• ${kind === "u" ? "Ye commands bot ke private chat mein manage kar" : "Ye commands us group mein bhej jiske liye plan liya"}\n` +
+    `• {t} = tagged bande ka naam\n` +
+    `• Naam a-z, 0-9, _ (2-20 akshar)\n` +
+    `• Links aur @username allowed nahi\n` +
+    `• Maa-behen/jaati/dharm/sexual/spam lines = premium band, refund nahi`
+  );
+}
+
 async function precheck(q, env) {
   const [kind, id, plan] = String(q.invoice_payload || "").split(":");
   const P = PLANS[plan];
   let ok = q.currency === "XTR" && P && P.scope === kind && /^-?\d+$/.test(id || "");
   let msg = "Plan invalid hai, /premium se dobara try kar.";
-  if (ok && kind === "g" && !(await isAdmin(env, id, q.from.id))) { ok = false; msg = "Group premium sirf us group ka admin le sakta hai."; }
   if (ok && kind === "u" && String(q.from.id) !== id) { ok = false; msg = "Ye personal plan kisi aur ke liye bana tha. Apne chat mein /premium bhej."; }
+  if (ok && kind === "g") {
+    const rec = await getPrem(env, "g", id);
+    if (rec && !isOwnerOf(rec, q.from.id)) { ok = false; msg = "Is group mein premium pehle se kisi aur ke naam hai."; }
+  }
   return tg(env, "answerPreCheckoutQuery", {
     pre_checkout_query_id: q.id, ok: !!ok, ...(ok ? {} : { error_message: msg }),
   });
@@ -236,12 +271,22 @@ async function paid(m, env) {
   await markPrem(env, m.from.id, exp);
   if (kind === "g") await addOwnerGroup(env, m.from.id, id);
   const renew = sp.is_recurring && !sp.is_first_recurring;
-  const how = "Commands manage: /cadd /clist /cshow /cdel /crm\nFormat:\n<code>/cadd naam\nline 1 {t}\nline 2 {t}</code>\nPlan details: /myplan (private mein)";
-  const text = renew
-    ? `🔄 ${P.label} renew ho gaya — ${fmtDate(exp)} tak.`
-    : `🎉 <b>${P.label} Premium on!</b> ${fmtDate(exp)} tak.\n${kind === "u" ? "Ye commands is private chat mein manage kar." : "Ye commands group mein bhej (sirf tu manage kar sakta hai)."}\n${how}`;
-  await tg(env, "sendMessage", { chat_id: kind === "g" ? id : m.chat.id, text, parse_mode: "HTML" });
-  if (kind === "g") await tg(env, "sendMessage", { chat_id: m.chat.id, text: `✅ ${P.label} group mein on ho gaya. Shukriya! 🙏`, parse_mode: "HTML" });
+
+  if (renew) {
+    await tg(env, "sendMessage", { chat_id: m.chat.id, parse_mode: "HTML", text: `🔄 ${P.label} renew ho gaya — ${fmtDate(exp)} tak.` });
+  } else {
+    const info = planInfo(P, kind, exp);
+    const dm = await (await tg(env, "sendMessage", { chat_id: m.chat.id, parse_mode: "HTML", text: info })).json();
+    if (kind === "g") {
+      await tg(env, "sendMessage", {
+        chat_id: id, parse_mode: "HTML",
+        text: `🎉 <b>${P.icon} ${P.label} Premium</b> is group mein on ho gaya (${fmtDate(exp)} tak)!\n${mention(m.from)} ab is group ke custom commands control karega. Commands dekhne ke liye: /clist` +
+          (dm.ok ? "\n(Poori details unke DM mein bhej di gayi hain.)" : ""),
+      });
+      if (!dm.ok) await tg(env, "sendMessage", { chat_id: id, parse_mode: "HTML", text: info });
+    }
+  }
+
   if (env.OWNER_ID)
     await tg(env, "sendMessage", {
       chat_id: env.OWNER_ID, parse_mode: "HTML",
@@ -255,8 +300,8 @@ async function callback(q, env) {
   if (!mm || !q.message) return ans();
   const [, kind, id] = mm;
   if (kind === "u" && String(q.from.id) !== id) return ans("Ye button tere liye nahi hai.", true);
-  if (kind === "g" && !(await isAdmin(env, id, q.from.id))) return ans("Sirf group admin.", true);
   const rec = await getPrem(env, kind, id);
+  if (kind === "g" && rec && !isOwnerOf(rec, q.from.id)) return ans("Is group ka premium kisi aur ke naam hai.", true);
   const rows = [];
   for (const p of plansFor(kind, rec)) {
     const link = await invoice(env, kind, id, p);
@@ -292,8 +337,11 @@ async function custom(cmd, args, m, env, say) {
   const priv = m.chat.type === "private";
   const kind = priv ? "u" : "g", id = priv ? m.from.id : m.chat.id;
   const rec = await getPrem(env, kind, id);
-  if (!rec) return say(priv ? "💎 Personal premium nahi hai. /premium dekh." : "💎 Is group mein premium nahi hai. Group admin /premium bheje.");
-  if (kind === "g" && String(rec.owner) !== String(m.from.id)) return say("🔒 Sirf premium khareedne wala (owner) commands manage kar sakta hai.");
+  if (!rec) return say(priv ? "💎 Personal premium nahi hai. /premium dekh." : "💎 Is group mein premium nahi hai. /premium bhejke koi bhi member le sakta hai.");
+  if (kind === "g" && !isOwnerOf(rec, m.from.id)) {
+    if (cmd === "cadd") return say("🔒 Lines sirf premium khareedne wala add kar sakta hai.");
+    if (!(await isAdmin(env, m.chat.id, m.from.id))) return say("🔒 Sirf premium khareedne wala ya group admin.");
+  }
   const P = PLANS[rec.plan];
   const key = `c:${kind}:${id}`;
   const data = (await jget(env, key)) || { cmds: {} };
@@ -634,7 +682,7 @@ async function handle(u, env) {
     const grows = [];
     for (const gid of gids.slice(-10)) {
       const rec = await getPrem(env, "g", gid);
-      if (!rec || String(rec.owner) !== String(m.from.id)) continue;
+      if (!rec || !isOwnerOf(rec, m.from.id)) continue;
       const P = PLANS[rec.plan];
       const info = await (await tg(env, "getChat", { chat_id: gid })).json();
       const title = info.ok ? esc(info.result.title || gid) : String(gid);
@@ -642,7 +690,7 @@ async function handle(u, env) {
       const n = d && d.cmds ? Object.keys(d.cmds).length : 0;
       grows.push(`• ${title} — ${P.icon} ${P.label}, ${fmtDate(rec.exp)} tak, commands ${n}/${lim(P)}`);
     }
-    out.push(grows.length ? `👥 <b>Groups (tu owner):</b>\n${grows.join("\n")}` : "👥 <b>Groups:</b> koi active group plan nahi");
+    out.push(grows.length ? `👥 <b>Groups (tu controller):</b>\n${grows.join("\n")}` : "👥 <b>Groups:</b> koi active group plan nahi");
     const us = await env.KV.getWithMetadata("usr:" + m.from.id);
     const np = us && us.metadata && us.metadata.np;
     out.push(`📢 Promo messages: ${pu || grows.length ? "band (premium ki wajah se)" : np ? "band (/yespromo se on)" : "on (/nopromo se band)"}`);
@@ -652,18 +700,21 @@ async function handle(u, env) {
 
   if (cmd === "premium") {
     const priv = m.chat.type === "private";
-    if (!priv && !(await isAdmin(env, m.chat.id, m.from.id))) return send("🔒 Group premium sirf group admin /premium se le sakta hai.", undefined, true);
     const kind = priv ? "u" : "g", id = priv ? m.from.id : m.chat.id;
     const rec = await getPrem(env, kind, id);
-    const plans = plansFor(kind, rec);
+    const mine = !rec || isOwnerOf(rec, m.from.id);
+    const plans = mine ? plansFor(kind, rec) : [];
     let txt;
     if (rec) {
       const P = PLANS[rec.plan];
-      txt = `✅ <b>Active: ${P.label}</b> — ${fmtDate(rec.exp)} tak (auto-renew)\nManage: /cadd /clist /cshow /cdel /crm\nDetails: /myplan (private mein)`;
+      txt = `✅ <b>Active: ${P.label}</b> — ${fmtDate(rec.exp)} tak (auto-renew)\n` +
+        (kind === "g" ? `Controller: <a href="tg://user?id=${rec.owner}">premium owner</a>\n` : "") +
+        (mine ? "Manage: /cadd /clist /cshow /cdel /crm\nDetails: /myplan (private mein)" : "Is group mein premium pehle se chalu hai. /clist se custom commands dekh sakte ho.");
       if (plans.length) txt += `\n\n⬆️ Pro Max upgrade: ${price(env, PLANS.promax)}⭐/month. Upgrade ke baad purana Group subscription Telegram ki Stars subscriptions list se cancel kar dena, warna dono kat-te rahenge.\n${NOREFUND}`;
     } else {
       txt = `💎 <b>Masti Premium</b>\nApni custom commands banao, jo tere hi lines se chalengi.\n\n${planText(env)}\n\n🚫 Premium users ko sponsored promo messages nahi aate.\n` +
-        (priv ? "👥 Group plan ke liye group mein /premium bhej (sirf admin).\n" : "👤 Personal plan ke liye bot ko private mein /premium bhej.\n") +
+        (priv ? "👥 Group plan ke liye us group mein /premium bhej (koi bhi member le sakta hai).\n" : "👤 Personal plan ke liye bot ko private mein /premium bhej.\n") +
+        (kind === "g" ? "ℹ️ Group plan lene wala Telegram admin/owner nahi banta, sirf bot ke custom commands control karta hai.\n" : "") +
         "⚠️ Maa-behen/jaati/dharm/sexual ya spam wali lines mili toh premium bina refund ke band.\n\n" +
         `${NOREFUND}\n🔄 Auto-renew hai, Telegram ki Stars subscriptions list se kabhi bhi cancel kar sakte ho.`;
     }
