@@ -8,37 +8,100 @@ const SEED = {
     "Oye {t}, tu kamina hai kamina! 😂",
     "Chal be {t}, harami kahin ka 😏",
     "{t} tu toh chomu number 1 hai 🏆",
+    "{t} Kutta kamina",
+    "akhand chutiya {t}",
+    "{t} bhosdi",
+    "{t} bhosdu",
+    "{t} namoone saale",
+    "{t}, kya re bhikhmange",
+    "{t} lodu lalit",
+    "{t} gawar kahi ka",
+    "{t} chutiya number 1",
+    "{t} gandu kahin ka",
+    "{t} baklol"
+    "{t} mere l@ude ka baal",
+    "{t} chomu",
+    "{t} chaman chutiya",
+    "{t} machchar ki jhat",
+    "{t} kya re jhatu",
+    "{t} lawde ki shakal ka",
+    "{t} bokachoda",
+    "{t} gandmara",
+    "{t} gandwa",
+    "{t} randwa",
+    "{t} randibaz",
+    "{t} hawsi darinda",    
+    
   ]},
   wah: { title: "🌟 Wah", lines: [
     "{t} tu toh heera hai heera! 💎",
-    "{t} jaisa dost kismat walon ko milta hai ❤️",
+    "{t} wah kya baat hai",
     "{t} aaj tu full form mein hai, aag laga di! 🔥",
-    "{t} legend hai legend, baaki sab side characters 😎",
+    "{t} legend hai legend 😎",
+    "wah mere sher {t}",
+    "arey mauj kar di {t} bhai",
   ]},
-  fry: { title: "🔥 Fry", lines: [
-    "{t} itna slow hai ki loading bhi isse jaldi ho jaati hai 🐌",
-    "{t} ki selfie dekhke camera ne khud ko delete kar diya 📸",
-    "{t} ka dimaag Google Maps jaisa hai, hamesha galat rasta batata hai 🗺️",
-    "{t} ki battery aur himmat, dono hamesha 1% pe rehti hain 🔋",
+  fry: { title: "🔥 roast", lines: [
+  "{t} Mera aashirvad muh me lele 🍌",
+    "Wallah habibi, {t} tum chutiya hoti ",
+    "Kam hai pani matke me, {t} ki g#nd mar dunga ek jatke me",
+    "Beta {t} mera lu#d teri soch se bada hai",
+    "8 prakar ke chutiye hote hai, {t} tum saare ho",
+    " {t} Tuje kabhi vo ishara hi nhi mila jo samajdar ke liye kafi hota hai 😂",
+    " {t} Kya aapki g#nd me keeda hai?",
+    "Abe saale {t} kam bola kar, jyada jiyega",
+    " {t} Jab tu andkosh me tha tab me pure hosh me tha 😏",
+    "{t} Kam bola kar choti lulli",
+    "Hello mental hospital 📞 , iss {t} pagal ko leke jao yhase",
+    "Wah {t} chal ab isi bat pe muh me lele",
+    "Bolne do {t} chutiya hai",
+    "Mene pehle hi kaha tha ye {t} gandu hai ",
+    "Na gand na chuchi {t} ki batein unchi unchi",
+    "Abe oye chalte-firte dimaag ke dushman! {t}",
+    "abe iss {t} bakl@nd ko chup krao koi",
+  "{t} Teri personality ka trailer dekh liya, movie skip kar raha hoon.",
+" {t} Tu group ka woh update hai jo koi install nahi karna chahta",
+"{t} Teri baat sunke silence ki value samajh aati hai.",
+"{t} Tujhe dekh ke lagta hai common sense luxury item hai.",
+"{t} Tere decisions dekh ke coin toss bhi resign kar de. ",
+"{t} itna dramatic hai ki serial wale notes lete hain 📝 ",
+"{t} Bhai tu toh human version of unexpected error hai 💀",
+"Abe {t} cartoon ke rejected character!",
+"{t} Tujhe dekh ke lagta hai Bhagwan bhi experiment karte hain",
+"{t} Tujhe dekh ke lagta hai common sense uncommon ho gaya hai.",
+    
   ]},
   pranam: { title: "🙏 Pranam", lines: [
-    "Raam Raam {t} 🙏 aaj ka din mast jaye!",
-    "Namaste {t}! Chai pi li ya abhi bhi so raha hai? ☕",
-    "Good night {t} 🌙 so ja ab, kal phir bakchodi karenge",
+    "Raam Raam {t} 🙏",
+    "Namaste {t}!",
+    "Pranam maharaj, charan kahan hain?",
+ " {t} ko mera koti-koti pranam.",
+" {t} Aapki kripa bani rahe bss.",
+"{t}Maharaj, aapka intezaar tha.",
+"Mere charanon mein apka pranam 😆.",
+"Pai lagu {t} darling 😘",
   ]},
   shayari: { title: "💌 Shayari", lines: [
-    "{t}, teri dosti ka asar kuch aisa hai, baaki sab phika lagta hai 💛",
-    "Chai mein chini, dosti mein {t}... dono ke bina zindagi adhoori hai ☕",
-    "Kuch log dil mein nahi, aadat mein hote hain... jaise {t} 😌",
+    "socha tha padhai se naam roshan karenge, Ab result dekhkar gharwale hi rishta khatam karenge.",
+"Aaina bhi ab sawaal karne laga hai, itna udaas kyun rehne laga hai?",
+"Mere sapno ki bhi kya kahaani hai, Har baar neend khulti hai aur aukaat saamne aati hai.",
+"Mohabbat ka zamaana gaya, Ab toh OTP bhi waqt pe nahi aata.",
+"Kismat se ladne ka iraada tha, Kismat ne bola pehle apni shakal dekh.",
+"Hum bhi kabhi topper banne chale the, syllabus dekha aur sapne badal liye.",
   ]},
   solly: { title: "🥺 Solly", lines: [
     "{t}, maaf kar de yaar, galti ho gayi... agli baar bhi hogi 🙏😅",
-    "Sorry {t} 🥺 ek chai meri taraf se?",
+    "Sorry {t} 🥺",
+    
   ]},
   muthivation: { title: "🚀 Muthivation", lines: [
-    "{t}, uth, chai pi, aur duniya hila de ☕🔥",
-    "{t}, haar mat maan! Abhi toh picture shuru hui hai 🎬",
-    "{t}, pehle padhai, phir mast... bas ye order ulta mat kar 📚😅",
+  
+  "Meri baat maanle bhai humari safalta ki sidi kisi behen ke l#nd ne chura li hai",
+"Stay strong bhai, isse bhi bura time aayega",
+"Mehnat itni khamoshi se kro ki failure shor Macha de",
+"Tension na le bhai aaj dukh hai to kya hua kal gend bhi fategi", 
+    
+    
   ]},
   aura: { title: "😎 Aura", lines: [
     "{t} ki entry pe +10000 aura 😎🗿",
@@ -48,25 +111,25 @@ const SEED = {
   truth: { title: "👀 Truth", lines: [
     "{t}, sach bata: sabse zyada kisko stalk karta hai? 👀",
     "{t}, aakhri jhoot kab bola tha aur kisse?",
-    "{t}, kaunsa message bhej kar bhi pachtaya hai?",
+    "{t}, kaunsa message bhej kar pachtaya hai?",
   ]},
   dare: { title: "💥 Dare", lines: [
-    "{t}, apni sabse purani photo group mein bhej 📸",
-    "{t}, 1 minute ka voice note bhej aur gaana gaa 🎤",
+    "{t}, apni crush ko messamge kar",
+    "{t}, last screenshot bhej",
     "{t}, apna sabse embarrassing nickname bata 😂",
   ]},
 };
 const DESC = {
-  pelo: "dost-wali tagdi gaali 😈",
-  wah: "tareef, full pyaar 🌟",
-  fry: "roast, jal jaaye bas 🔥",
-  pranam: "namaste / good night 🙏",
-  shayari: "dosti wali shayari 💌",
-  solly: "maafi maangne ka style 🥺",
-  muthivation: "motivation, desi tarike se 🚀",
+  pelo: "gaali 😈",
+  wah: "tareef 🌟",
+  fry: "roast 🔥",
+  pranam: "namaste🙏",
+  shayari: "shayari 💌",
+  solly: "maafi 🥺",
+  muthivation: "motivation 🚀",
   aura: "filmy dialogue, aura +10000 😎",
-  truth: "sach bol, warna... 👀",
-  dare: "himmat hai toh kar 💥",
+  truth: "truth 👀",
+  dare: "dare💥",
 };
 
 // ---------- PREMIUM PLANS (yahan se price/limits badal sakte ho) ----------
@@ -75,7 +138,7 @@ const PLANS = {
   group: { label: "Group", icon: "👥", scope: "g", stars: 99, cmds: 15, lines: 100 },
   promax: { label: "Pro Max", icon: "👑", scope: "g", stars: 129, cmds: 50, lines: 500, unl: true },
 };
-const NOREFUND = "❌ <b>Non-refundable:</b> payment ke baad kisi bhi halat/circumstance mein refund nahi milega.";
+const NOREFUND = "❌ <b>Non-refundable:</b> payment won't be refunded in any circumstances";
 const BATCH = 10; // broadcast: har minute itne users ko promo jaata hai
 const SG_DAILY = 5; // ek user din mein max itni suggestions
 const CUSTOM_CMDS = new Set(["cadd", "cdel", "crm", "clist", "cshow"]);
@@ -210,8 +273,8 @@ const plansFor = (kind, rec) => (rec ? (rec.plan === "group" ? ["promax"] : []) 
 async function invoice(env, kind, id, plan) {
   const P = PLANS[plan];
   const r = await (await tg(env, "createInvoiceLink", {
-    title: `Masti ${P.label}`.slice(0, 32),
-    description: `Masti Bot ${P.label} premium: apni custom commands. 30 din, auto-renew. Non-refundable.`,
+    title: `baklol ${P.label}`.slice(0, 32),
+    description: `baklol Bot ${P.label} premium: apni custom commands. 30 din, auto-renew. Non-refundable.`,
     payload: `${kind}:${id}:${plan}`,
     currency: "XTR",
     prices: [{ label: `${P.label} (30 din)`, amount: price(env, P) }],
@@ -1024,7 +1087,7 @@ async function handle(u, env) {
         (mine ? "Manage: /cadd /clist /cshow /cdel /crm\nExplanation: /phelp • Details: /myplan (private mein)" : "Is group mein premium pehle se chalu hai. /clist se custom commands dekh sakte ho.");
       if (plans.length) txt += `\n\n⬆️ Pro Max upgrade: ${price(env, PLANS.promax)}⭐/month. Upgrade ke baad purana Group subscription Telegram ki Stars subscriptions list se cancel kar dena, warna dono kat-te rahenge.\n${NOREFUND}`;
     } else {
-      txt = `💎 <b>Masti Premium</b>\nApni custom commands banao, jo tere hi lines se chalengi.\n\n${planText(env)}\n\n🚫 Premium users ko sponsored promo messages nahi aate.\n` +
+      txt = `💎 <b>baklol Premium</b>\nApni custom commands banao, jo tere hi lines se chalengi.\n\n${planText(env)}\n\n🚫 Premium users ko sponsored promo messages nahi aate.\n` +
         (priv ? "👥 Group plan ke liye us group mein /premium bhej (koi bhi member le sakta hai).\n" : "👤 Personal plan ke liye bot ko private mein /premium bhej.\n") +
         (kind === "g" ? "ℹ️ Group plan lene wala Telegram admin/owner nahi banta, sirf bot ke custom commands control karta hai.\n" : "") +
         "⚠️ Maa-behen/jaati/dharm/sexual ya spam wali lines mili toh premium bina refund ke band.\n\n" +
@@ -1040,7 +1103,7 @@ async function handle(u, env) {
       .join("\n");
     const bn = env.BOT_USERNAME || "bot";
     const text =
-      `👋 <b>Namaste! Main Masti Bot hoon</b> 😎\n` +
+      `👋 <b>Namaste! Main baklol Bot hoon</b> 😎\n` +
       `Group ki bakchodi ka official thekedar. Kisi ko tag karo, main ek mast line maar dunga.\n\n` +
       `<b>🎭 Commands</b>\n${rows}\n\n` +
       `<b>🎲 Extra</b>\n` +
@@ -1062,7 +1125,7 @@ async function handle(u, env) {
 
   if (cmd === "help") {
     const list = Object.keys(c.cats).map((k) => "/" + k).join(" ");
-    return send(`👋 <b>Masti Bot</b>\nKisi ke message par reply karke ya naam likh ke command de:\n${list}\n\n/meter naam  •  /sambandh naam1 naam2  •  /suggest 💡  •  /premium 💎  •  /myplan\nBina add kiye kisi bhi chat mein: <code>@${env.BOT_USERNAME || "bot"} naam</code>\n\nBot apne upar nahi chahiye? /please  (wapas: /wapas)`);
+    return send(`👋 <b>baklol Bot</b>\nKisi ke message par reply karke ya naam likh ke command de:\n${list}\n\n/meter naam  •  /sambandh naam1 naam2  •  /suggest 💡  •  /premium 💎  •  /myplan\nBina add kiye kisi bhi chat mein: <code>@${env.BOT_USERNAME || "bot"} naam</code>\n\nBot apne upar nahi chahiye? /please  (wapas: /wapas)`);
   }
 
   if (cmd === "please" || cmd === "optout" || cmd === "wapas" || cmd === "optin") {
