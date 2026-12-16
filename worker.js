@@ -54,9 +54,22 @@ const SEED = {
     "{t}, apna sabse embarrassing nickname bata 😂",
   ]},
 };
+const DESC = {
+  pelo: "dost-wali tagdi gaali 😈",
+  wah: "tareef, full pyaar 🌟",
+  fry: "roast, jal jaaye bas 🔥",
+  pranam: "namaste / good night 🙏",
+  shayari: "dosti wali shayari 💌",
+  solly: "maafi maangne ka style 🥺",
+  muthivation: "motivation, desi tarike se 🚀",
+  aura: "filmy dialogue, aura +10000 😎",
+  truth: "sach bol, warna... 👀",
+  dare: "himmat hai toh kar 💥",
+};
 const RESERVED = new Set(["start","help","id","please","wapas","optout","optin","sambandh","meter","add","del","list","cats","newcat","rmcat","alias","title","export","set","sync"]);
 const OWNER_CMDS = new Set(["add","del","list","cats","newcat","rmcat","alias","title","export","set","sync"]);
 const MENU = [
+  ["start", "👋 Bot ke baare mein"],
   ["sambandh", "💘 Sambandh % 🌚"],
   ["meter", "📊 Aaj ka meter"],
   ["please", "bhai muje rehne de 🤧🙏🏻"],
@@ -133,7 +146,10 @@ async function admin(cmd, args, env, say) {
   const tail = parts.slice(1).join(" ");
   const okName = (n) => /^[a-z0-9_]{2,32}$/.test(n) && !RESERVED.has(n);
 
-  if (cmd === "sync") { await sync(env, c); return say("✅ Command menu update ho gaya."); }
+  if (cmd === "sync") {
+    const r = await sync(env, c);
+    return say(r.ok ? "✅ Command menu update ho gaya." : "❌ Menu update fail: " + r.status);
+  }
 
   if (cmd === "cats") {
     const rows = [];
@@ -246,18 +262,26 @@ async function handle(u, env) {
   let cmd = x[1].toLowerCase();
   const args = (x[3] || "").trim();
 
-  const send = (text, to, nofoot) =>
+  const send = (text, to, nofoot, markup) =>
     tg(env, "sendMessage", {
       chat_id: m.chat.id, text: text.slice(0, 4000) + (nofoot ? "" : foot(env)), parse_mode: "HTML",
       link_preview_options: { is_disabled: true },
       ...(to !== null ? { reply_parameters: { message_id: to || m.message_id, allow_sending_without_reply: true } } : {}),
       ...(m.is_topic_message ? { message_thread_id: m.message_thread_id } : {}),
+      ...(markup ? { reply_markup: markup } : {}),
     });
 
   if (cmd === "id") return send(`Tera ID: <code>${m.from.id}</code>\nChat ID: <code>${m.chat.id}</code>`, null, true);
 
   if (OWNER_CMDS.has(cmd)) {
-    if (String(m.from.id) !== String(env.OWNER_ID)) return;
+    if (String(m.from.id) !== String(env.OWNER_ID)) {
+      if (m.chat.type !== "private") return;
+      return send(
+        (env.OWNER_ID ? "🔒 Ye commands sirf owner ke liye hain." : "⚠️ OWNER_ID secret set nahi hai.") +
+          `\nTera ID: <code>${m.from.id}</code>\nOWNER_ID secret mein yahi number daal ke Deploy kar.`,
+        null, true
+      );
+    }
     if (m.chat.type !== "private") return send("Ye commands sirf private chat mein chalte hain.", null, true);
     return admin(cmd, args, env, (t) => send(t, null, true));
   }
@@ -265,7 +289,30 @@ async function handle(u, env) {
   const c = await getCats(env);
   if (has(c.alias, cmd)) cmd = c.alias[cmd];
 
-  if (cmd === "start" || cmd === "help") {
+  if (cmd === "start") {
+    const rows = Object.keys(c.cats)
+      .map((k) => `/${k} — ${DESC[k] || esc(c.cats[k].title)}`)
+      .join("\n");
+    const bn = env.BOT_USERNAME || "bot";
+    const text =
+      `👋 <b>Namaste! Main Masti Bot hoon</b> 😎\n` +
+      `Group ki bakchodi ka official thekedar. Kisi ko tag karo, main ek mast line maar dunga.\n\n` +
+      `<b>🎭 Commands</b>\n${rows}\n\n` +
+      `<b>🎲 Extra</b>\n` +
+      `/meter — aaj ka pagalpan, aalas, ishq, akal meter\n` +
+      `/sambandh — do naam ka ship % 💘\n\n` +
+      `<b>📌 Use kaise kare</b>\n` +
+      `1️⃣ Kisi ke message pe reply karke: <code>/fry</code>\n` +
+      `2️⃣ Ya naam likh ke: <code>/fry Rahul</code>\n` +
+      `3️⃣ Kisi bhi chat mein: <code>@${bn} Rahul</code>\n\n` +
+      `🙏 Bot se tag nahi hona? /please — wapas on: /wapas\n` +
+      `❓ Chhoti list: /help`;
+    return send(text, null, true, {
+      inline_keyboard: [[{ text: "➕ Group mein add karo", url: `https://t.me/${bn}?startgroup=true` }]],
+    });
+  }
+
+  if (cmd === "help") {
     const list = Object.keys(c.cats).map((k) => "/" + k).join(" ");
     return send(`👋 <b>Masti Bot</b>\nKisi ke message par reply karke ya naam likh ke command de:\n${list}\n\n/meter naam  •  /sambandh naam1 naam2\nBina add kiye kisi bhi chat mein: <code>@${env.BOT_USERNAME || "bot"} naam</code>\n\nBot apne upar nahi chahiye? /please  (wapas: /wapas)`);
   }
@@ -322,10 +369,10 @@ async function inline(q, env) {
 
 export default {
   async fetch(req, env, ctx) {
-        if (req.method !== "POST") return new Response("ok " + [!!env.SECRET, !!env.BOT_TOKEN, !!env.KV, !!env.BOT_USERNAME, !!env.OWNER_ID].join(",") + " L" + (env.SECRET ? env.SECRET.length : 0));
+    if (req.method !== "POST") return new Response("ok");
     if (req.headers.get("X-Telegram-Bot-Api-Secret-Token") !== env.SECRET) return new Response("no", { status: 403 });
     const u = await req.json();
-    ctx.waitUntil(handle(u, env).catch(() => {}));
+    ctx.waitUntil(handle(u, env).catch((e) => console.error("handle error", e && e.stack ? e.stack : e)));
     return new Response("ok");
   },
 };
