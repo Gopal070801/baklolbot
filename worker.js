@@ -55,16 +55,16 @@ const SEED = {
   ]},
 };
 const DESC = {
-  pelo: "dost-wali tagdi gaali 😈",
-  wah: "tareef, full pyaar 🌟",
-  fry: "roast, jal jaaye bas 🔥",
-  pranam: "namaste / good night 🙏",
-  shayari: "dosti wali shayari 💌",
-  solly: "maafi maangne ka style 🥺",
-  muthivation: "motivation, desi tarike se 🚀",
-  aura: "filmy dialogue, aura +10000 😎",
-  truth: "sach bol, warna... 👀",
-  dare: "himmat hai toh kar 💥",
+  pelo: "dost ko gaali 😈",
+  wah: "tareef 🌟",
+  fry: "roast 🔥",
+  greet: "namaste 🙏",
+  shayari: "shayari 💌",
+  solly: "maafi 🥺",
+  muthivation: "motivation 🚀",
+  aura: "dialogue, aura +999 😎",
+  truth: "sach bta 👀",
+  dare: "dare 💥",
 };
 const RESERVED = new Set(["start","help","id","please","wapas","optout","optin","sambandh","meter","add","del","list","cats","newcat","rmcat","alias","title","export","set","sync"]);
 const OWNER_CMDS = new Set(["add","del","list","cats","newcat","rmcat","alias","title","export","set","sync"]);
