@@ -1,4 +1,4 @@
-const VER = "v8";
+const VER = "v9";
 
 const SEED = {
   pelo: { title: "😈 Pelo", lines: [
@@ -18,7 +18,7 @@ const SEED = {
     "{t} gawar kahi ka",
     "{t} chutiya number 1",
     "{t} gandu kahin ka",
-    "{t} baklol"
+    "{t} baklol",
     "{t} mere l@ude ka baal",
     "{t} chomu",
     "{t} chaman chutiya",
@@ -127,7 +127,7 @@ const DESC = {
   shayari: "shayari 💌",
   solly: "maafi 🥺",
   muthivation: "motivation 🚀",
-  aura: "filmy dialogue, aura +10000 😎",
+  aura: " aura++ 😎",
   truth: "truth 👀",
   dare: "dare💥",
 };
@@ -138,14 +138,16 @@ const PLANS = {
   group: { label: "Group", icon: "👥", scope: "g", stars: 99, cmds: 15, lines: 100 },
   promax: { label: "Pro Max", icon: "👑", scope: "g", stars: 129, cmds: 50, lines: 500, unl: true },
 };
-const NOREFUND = "❌ <b>Non-refundable:</b> payment won't be refunded in any circumstances";
+const NOREFUND = "❌ <b>Non-refundable:</b> payment ke baad kisi bhi halat/circumstance mein refund nahi milega.";
+// in categories ko naam/reply ke bina bhi chala sakte hain; baaki sab ko reply ya naam chahiye
+const NOTARGET = new Set(["muthivation", "shayari"]);
 const BATCH = 10; // broadcast: har minute itne users ko promo jaata hai
 const SG_DAILY = 5; // ek user din mein max itni suggestions
 const CUSTOM_CMDS = new Set(["cadd", "cdel", "crm", "clist", "cshow"]);
 const BAD = /(https?:\/\/|www\.|t\.me|tg:\/\/|@)/i;
 
-const RESERVED = new Set(["start","help","id","please","wapas","optout","optin","sambandh","meter","premium","myplan","phelp","suggest","cancel","nopromo","yespromo","paysupport","terms","panel","add","del","list","cats","newcat","rmcat","alias","title","export","set","sync","grant","revoke","refund","promo","promosend","promostat","promostop","cadd","cdel","crm","clist","cshow"]);
-const OWNER_CMDS = new Set(["panel","add","del","list","cats","newcat","rmcat","alias","title","export","set","sync","grant","revoke","refund","promo","promosend","promostat","promostop"]);
+const RESERVED = new Set(["start","help","id","please","wapas","optout","optin","sambandh","meter","premium","myplan","phelp","suggest","cancel","nopromo","yespromo","paysupport","terms","panel","add","del","list","cats","newcat","rmcat","alias","title","export","set","sync","grant","revoke","refund","promo","promosend","promostat","promostop","reseed","cadd","cdel","crm","clist","cshow"]);
+const OWNER_CMDS = new Set(["panel","add","del","list","cats","newcat","rmcat","alias","title","export","set","sync","grant","revoke","refund","promo","promosend","promostat","promostop","reseed"]);
 const MENU = [
   ["start", "👋 Bot ke baare mein"],
   ["premium", "💎 Premium — apni custom commands"],
@@ -220,7 +222,7 @@ async function sync(env, c) {
 // ---------- line rendering (naam logic) ----------
 const tidy = (s) => { s = s.replace(/ {2,}/g, " ").trim(); return s.charAt(0).toUpperCase() + s.slice(1); };
 const renderLine = (line, t, viaReply) => {
-  const body = esc(line);
+  const body = esc(line).trim();
   if (!t) return tidy(body.replace(/\s*\{t\},?/g, ""));
   return body.includes("{t}") ? body.split("{t}").join(t) : viaReply ? body : `${t}, ${body}`;
 };
@@ -273,8 +275,8 @@ const plansFor = (kind, rec) => (rec ? (rec.plan === "group" ? ["promax"] : []) 
 async function invoice(env, kind, id, plan) {
   const P = PLANS[plan];
   const r = await (await tg(env, "createInvoiceLink", {
-    title: `baklol ${P.label}`.slice(0, 32),
-    description: `baklol Bot ${P.label} premium: apni custom commands. 30 din, auto-renew. Non-refundable.`,
+    title: `Baklol ${P.label}`.slice(0, 32),
+    description: `Baklol Bot ${P.label} premium: apni custom commands. 30 din, auto-renew. Non-refundable.`,
     payload: `${kind}:${id}:${plan}`,
     currency: "XTR",
     prices: [{ label: `${P.label} (30 din)`, amount: price(env, P) }],
@@ -503,6 +505,18 @@ async function admin(cmd, args, env, say) {
   const name = (parts[0] || "").toLowerCase();
   const tail = parts.slice(1).join(" ");
   const okName = (n) => /^[a-z0-9_]{2,32}$/.test(n) && !RESERVED.has(n);
+
+  if (cmd === "reseed") {
+    if (args.trim().toLowerCase() !== "yes")
+      return say("⚠️ <b>/reseed yes</b> likhoge toh 10 default categories ki saari lines bank.js wali lines se REPLACE ho jaayengi (/add se ya suggestion se jodi hui lines bhi udengi). Tumhari banayi nayi categories, alias aur premium custom commands safe rahenge.\n\nPakka ho toh: <code>/reseed yes</code>");
+    for (const [k, v] of Object.entries(SEED)) {
+      c.cats[k] = { ...(c.cats[k] || {}), title: v.title };
+      await saveLines(env, k, v.lines);
+    }
+    await saveCats(env, c);
+    const r = await sync(env, c);
+    return say(`✅ Reseed ho gaya (${Object.keys(SEED).length} categories).` + (r.ok ? " Menu bhi update." : " Menu update fail, /sync try kar."));
+  }
 
   if (cmd === "sync") {
     const r = await sync(env, c);
@@ -1087,7 +1101,7 @@ async function handle(u, env) {
         (mine ? "Manage: /cadd /clist /cshow /cdel /crm\nExplanation: /phelp • Details: /myplan (private mein)" : "Is group mein premium pehle se chalu hai. /clist se custom commands dekh sakte ho.");
       if (plans.length) txt += `\n\n⬆️ Pro Max upgrade: ${price(env, PLANS.promax)}⭐/month. Upgrade ke baad purana Group subscription Telegram ki Stars subscriptions list se cancel kar dena, warna dono kat-te rahenge.\n${NOREFUND}`;
     } else {
-      txt = `💎 <b>baklol Premium</b>\nApni custom commands banao, jo tere hi lines se chalengi.\n\n${planText(env)}\n\n🚫 Premium users ko sponsored promo messages nahi aate.\n` +
+      txt = `💎 <b>Baklol Premium</b>\nApni custom commands banao, jo tere hi lines se chalengi.\n\n${planText(env)}\n\n🚫 Premium users ko sponsored promo messages nahi aate.\n` +
         (priv ? "👥 Group plan ke liye us group mein /premium bhej (koi bhi member le sakta hai).\n" : "👤 Personal plan ke liye bot ko private mein /premium bhej.\n") +
         (kind === "g" ? "ℹ️ Group plan lene wala Telegram admin/owner nahi banta, sirf bot ke custom commands control karta hai.\n" : "") +
         "⚠️ Maa-behen/jaati/dharm/sexual ya spam wali lines mili toh premium bina refund ke band.\n\n" +
@@ -1103,7 +1117,7 @@ async function handle(u, env) {
       .join("\n");
     const bn = env.BOT_USERNAME || "bot";
     const text =
-      `👋 <b>Namaste! Main baklol Bot hoon</b> 😎\n` +
+      `👋 <b>Namaste! Main Baklol Bot hoon</b> 😎\n` +
       `Group ki bakchodi ka official thekedar. Kisi ko tag karo, main ek mast line maar dunga.\n\n` +
       `<b>🎭 Commands</b>\n${rows}\n\n` +
       `<b>🎲 Extra</b>\n` +
@@ -1115,7 +1129,8 @@ async function handle(u, env) {
       `<b>📌 Use kaise kare</b>\n` +
       `1️⃣ Kisi ke message pe reply karke: <code>/fry</code>\n` +
       `2️⃣ Ya naam likh ke: <code>/fry Rahul</code>\n` +
-      `3️⃣ Kisi bhi chat mein: <code>@${bn} Rahul</code>\n\n` +
+      `3️⃣ Kisi bhi chat mein: <code>@${bn} Rahul</code>\n` +
+      `⚠️ Bina reply/naam ke sirf /muthivation aur /shayari chalte hain.\n\n` +
       `🙏 Bot se tag nahi hona? /please (ya /optout) — wapas on: /wapas\n` +
       `❓ Chhoti list: /help`;
     return send(text, null, true, {
@@ -1125,7 +1140,7 @@ async function handle(u, env) {
 
   if (cmd === "help") {
     const list = Object.keys(c.cats).map((k) => "/" + k).join(" ");
-    return send(`👋 <b>baklol Bot</b>\nKisi ke message par reply karke ya naam likh ke command de:\n${list}\n\n/meter naam  •  /sambandh naam1 naam2  •  /suggest 💡  •  /premium 💎  •  /myplan\nBina add kiye kisi bhi chat mein: <code>@${env.BOT_USERNAME || "bot"} naam</code>\n\nBot apne upar nahi chahiye? /please  (wapas: /wapas)`);
+    return send(`👋 <b>Baklol Bot</b>\nKisi ke message par reply karke ya naam likh ke command de:\n${list}\n\n/meter naam  •  /sambandh naam1 naam2  •  /suggest 💡  •  /premium 💎  •  /myplan\nBina add kiye kisi bhi chat mein: <code>@${env.BOT_USERNAME || "bot"} naam</code>\n\nBot apne upar nahi chahiye? /please  (wapas: /wapas)`);
   }
 
   if (cmd === "please" || cmd === "optout" || cmd === "wapas" || cmd === "optin") {
@@ -1159,7 +1174,11 @@ async function handle(u, env) {
     return send(renderLine(pickFor(lines, t.html), t.html, t.viaReply), t.to);
   };
 
-  if (has(c.cats, cmd)) return run(await getLines(env, cmd));
+  if (has(c.cats, cmd)) {
+    if (!NOTARGET.has(cmd) && !target(m, args).html)
+      return send(`👆 Kisi ke message par <b>reply</b> kar ya naam/tag likh: <code>/${cmd} Rahul</code>`);
+    return run(await getLines(env, cmd));
+  }
 
   const cl = await findCustom(env, m, cmd);
   if (cl) return run(cl);
@@ -1173,6 +1192,7 @@ async function inline(q, env) {
   for (const k of Object.keys(c.cats).slice(0, 20)) {
     const l = await getLines(env, k);
     if (!l.length) continue;
+    if (!name && !NOTARGET.has(k)) continue;
     const text = renderLine(pickFor(l, name), name, false);
     results.push({
       type: "article", id: k, title: c.cats[k].title || k,
