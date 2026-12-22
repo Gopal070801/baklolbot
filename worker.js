@@ -1,4 +1,4 @@
-const VER = "v10";
+const VER = "v11";
 
 const SEED = {
   pelo: { title: "😈 Pelo", lines: [
@@ -769,26 +769,33 @@ function sambandhText(a, b) {
 
 // ---------- SCOUT: internet se human-made lines chun ke owner ko suggestion cards ----------
 // AI sirf ID chunta hai (rank). Text kabhi AI nahi likhta, source se jaisa mila waisa hi card pe aata hai.
-const SCOUT_MAX = 6;
-const TABOO = /\b(kill|murder|rape|nazi|hitler|jew|jews|muslim|islam|hindu|christian|church|caste|dalit|sex|sexual|porn|nude|naked|suicide|terror)\b/i;
-const wq = (p, h) => ({ k: "wq", p, h: h || "en" });
+const SCOUT_MAX = 5; // ek /find mein itne cards, har ek alag message mein
+const SCOUT_SLOTS = 6; // itne sources fetch hote hain (1 extra buffer)
+// Sirf Hindi (Devanagari), Hinglish aur English. Translation / dusri scripts allowed nahi.
+const TABOO = /\b(kill|murder|rape|nazi|hitler|jew|jews|muslim|islam|hindu|christian|church|caste|dalit|sex|sexual|porn|nude|naked|suicide|terror)\b|(मस्जिद|मंदिर|मुल्ला|मुसलमान|हिन्दू|हिंदू|काफिर|जाति|धर्म|पाखंड)/i;
+const wq = (p, h, o) => ({ k: "wq", p, h: h || "en", ...(o || {}) });
+const mw = (p, who) => ({ k: "mw", p, who: who || "", base: "https://bharatdiscovery.org/w/api.php", view: "https://bharatdiscovery.org/india/", fmt: "doha" });
+const film = (p) => wq(p, "en", { fmt: "film" });
+const hw = (p) => wq(p, "hi", { who: p });
 const SCOUT = {
   muthivation: { w: 4, src: [
     wq("Perseverance"), wq("Failure"), wq("Success"), wq("Courage"), wq("Hope"), wq("Determination"), wq("Discipline"),
     wq("Pessimism"), wq("Procrastination"), wq("Cynicism"), wq("Laziness"), wq("Boredom"), wq("Time"), wq("Dreams"),
+    mw("कबीर_के_दोहे", "कबीर"), mw("रहीम_के_दोहे", "रहीम"), hw("कबीर"), hw("रहीम"),
   ] },
   shayari: { w: 3, src: [
-    wq("Mirza Ghalib"), wq("Kabir"), wq("Muhammad Iqbal"), wq("Faiz Ahmad Faiz"), wq("Love"), wq("Heartbreak"),
-    wq("मिर्ज़ा ग़ालिब", "hi"), wq("कबीर", "hi"), wq("रहीम", "hi"), wq("रामधारी सिंह दिनकर", "hi"),
+    hw("मिर्ज़ा ग़ालिब"), hw("रामधारी सिंह दिनकर"), hw("हरिवंश राय बच्चन"), hw("कबीर"), hw("रहीम"),
+    mw("कबीर_के_दोहे", "कबीर"), mw("रहीम_के_दोहे", "रहीम"), mw("बिहारी_के_दोहे", "बिहारी"), mw("तुलसीदास_के_दोहे", "तुलसीदास"),
+    wq("Love"), wq("Heartbreak"),
   ] },
   aura: { w: 3, src: [
-    wq("Sholay"), wq("Deewaar"), wq("Gangs of Wasseypur"), wq("3 Idiots"), wq("Dilwale Dulhania Le Jayenge"),
-    wq("Om Shanti Om"), wq("Zindagi Na Milegi Dobara"), wq("Confidence"), wq("Charisma"), wq("Swagger"),
+    film("Sholay"), film("Deewaar"), film("Gangs of Wasseypur"), film("3 Idiots"), film("Dilwale Dulhania Le Jayenge"),
+    film("Om Shanti Om"), film("Zindagi Na Milegi Dobara"), film("Dabangg"), film("Singham"), wq("Confidence"), wq("Charisma"), wq("Swagger"),
   ] },
-  wah: { w: 3, src: [wq("Friendship"), wq("Praise"), wq("Admiration"), wq("Gratitude"), wq("Humor"), wq("Smile"), wq("मित्रता", "hi")] },
+  wah: { w: 3, src: [wq("Friendship"), wq("Praise"), wq("Admiration"), wq("Gratitude"), wq("Humor"), wq("Smile"), hw("मित्रता")] },
   truth: { w: 2, src: [{ k: "tod", type: "truth" }] },
   dare: { w: 2, src: [{ k: "tod", type: "dare" }] },
-  pranam: { w: 1, src: [wq("Respect"), wq("Humility"), wq("Teacher"), wq("कबीर", "hi")] },
+  pranam: { w: 1, src: [wq("Respect"), wq("Humility"), wq("Teacher"), mw("कबीर_के_दोहे", "कबीर"), hw("कबीर")] },
   solly: { w: 1, src: [wq("Apology"), wq("Forgiveness"), wq("Regret")] },
 };
 const scUA = (env) => `BaklolBot/1.0 (Telegram fun bot; https://t.me/${env.BOT_USERNAME || "baklolbot"})`;
@@ -808,23 +815,51 @@ function wqClean(s) {
     .replace(/\s+/g, " ").trim();
 }
 function scOk(t) {
-  return t.length >= 25 && t.length <= 240 && !BAD.test(t) && !TABOO.test(t) && !/[{}\[\]<>|]/.test(t) &&
+  return t.length >= 25 && t.length <= 240 && !BAD.test(t) && !TABOO.test(t) && !/[{}\[\]<>|=]/.test(t) &&
     /[a-zA-Z\u0900-\u097f]/.test(t) &&
-    !/^(see also|external links|sources|wikipedia|wikisource|commons|isbn|p\.|pp\.)/i.test(t);
+    !/[^\x00-\x7f\u0900-\u097f\u2018-\u201f\u2013\u2014\u2026\u00a0\u20b9\u{1F300}-\u{1FAFF}\u2600-\u27BF]/u.test(t) && // sirf English/Hinglish/Hindi
+    !/^(see also|external links|sources|wikipedia|wikisource|commons|isbn|translation|p\.|pp\.)/i.test(t);
 }
-function wqParse(wt) {
-  if (wt.length > 60000) { const st = Math.floor(Math.random() * (wt.length - 60000)); wt = wt.slice(st, st + 60000); }
-  const lines = wt.split("\n");
+const isDev = (s) => (s.match(/[\u0900-\u097f]/g) || []).length > s.length / 3;
+function windowText(wt) {
+  if (wt.length <= 60000) return wt;
+  const st = Math.floor(Math.random() * (wt.length - 60000));
+  return wt.slice(st, st + 60000);
+}
+function wqParse(wt, fmt) {
+  const lines = windowText(wt).split("\n");
   const out = [];
   for (let i = 1; i < lines.length; i++) {
     const l = lines[i];
     if (l.charCodeAt(0) !== 42 || l.charCodeAt(1) === 42) continue;
     if (l.includes("http") || l.includes("{{")) continue;
-    const text = wqClean(l.slice(1));
-    if (!scOk(text)) continue;
+    let text = wqClean(l.slice(1));
     const n = lines[i + 1];
-    const by = n && n.charCodeAt(0) === 42 && n.charCodeAt(1) === 42 && n.charCodeAt(2) !== 42 ? wqClean(n.slice(2)).slice(0, 90) : "";
+    const sub = n && n.charCodeAt(0) === 42 && n.charCodeAt(1) === 42 && n.charCodeAt(2) !== 42 ? wqClean(n.slice(2)) : "";
+    let by = /^translation/i.test(sub) ? "" : sub.slice(0, 90);
+    if (fmt === "film") {
+      if (/^translation/i.test(sub)) by = ""; // upar wali line original Hinglish hai
+      else if (sub && isDev(sub)) { text = sub; by = ""; } // neeche wali Devanagari original hai
+      else continue; // sirf English translation wali line, skip
+    }
+    if (!scOk(text)) continue;
     out.push({ text, by });
+  }
+  return out;
+}
+// plain dohe pages (har doha ka ant ॥ ya ।। se)
+function dohaParse(wt) {
+  const out = [];
+  let buf = [];
+  for (const raw of windowText(wt).split("\n")) {
+    const l = wqClean(raw);
+    if (!l || /^[=*#:;{|!]/.test(l) || l.includes("=") || !/[\u0900-\u097f]/.test(l)) { buf = []; continue; }
+    buf.push(l);
+    if (/(॥|।।)[\s\d०-९॥।]*$/.test(l)) {
+      const text = buf.join(" / ").replace(/[\s\d०-९॥।]+$/, "").trim() + " ॥";
+      buf = [];
+      if (scOk(text)) out.push({ text, by: "" });
+    } else if (buf.length > 3) buf = [];
   }
   return out;
 }
@@ -842,14 +877,18 @@ async function fetchSlot(env, s) {
     return { c, log: `${s.cat}: truthordare ${c.length}` };
   }
   const host = src.h || "en";
-  const r = await fetch(`https://${host}.wikiquote.org/w/api.php?action=parse&format=json&formatversion=2&prop=wikitext&redirects=1&page=${encodeURIComponent(src.p)}`, { headers: h });
-  if (!r.ok) return { c: [], log: `${s.cat}: ${src.p} HTTP ${r.status}` };
+  const base = src.k === "mw" ? src.base : `https://${host}.wikiquote.org/w/api.php`;
+  const label = src.k === "mw" ? new URL(base).host : `${host}.wikiquote`;
+  const name = src.p.replace(/_/g, " ");
+  const r = await fetch(`${base}?action=parse&format=json&formatversion=2&prop=wikitext&redirects=1&page=${encodeURIComponent(src.p)}`, { headers: h });
+  if (!r.ok) return { c: [], log: `${s.cat}: ${name} HTTP ${r.status}` };
   const j = await r.json();
   const wt = j.parse && j.parse.wikitext;
-  if (!wt) return { c: [], log: `${s.cat}: ${src.p} page nahi mila` };
-  const url = `https://${host}.wikiquote.org/wiki/${encodeURIComponent(src.p.replace(/ /g, "_"))}`;
-  const c = shuffle(wqParse(wt)).slice(0, 25).map((x) => ({ cat: s.cat, text: x.text, by: x.by, src: `${host}.wikiquote: ${src.p}`, url }));
-  return { c, log: `${s.cat}: ${src.p} ${c.length}` };
+  if (!wt) return { c: [], log: `${s.cat}: ${name} page nahi mila` };
+  const url = src.k === "mw" ? src.view + encodeURIComponent(src.p) : `https://${host}.wikiquote.org/wiki/${encodeURIComponent(src.p.replace(/ /g, "_"))}`;
+  const items = src.fmt === "doha" ? dohaParse(wt) : wqParse(wt, src.fmt);
+  const c = shuffle(items).slice(0, 25).map((x) => ({ cat: s.cat, text: x.text, by: x.by || src.who || "", src: `${label}: ${name}`, url }));
+  return { c, log: `${s.cat}: ${name} ${c.length}` };
 }
 
 async function gemini(env, prompt) {
@@ -878,7 +917,7 @@ async function llmRank(env, cands, max) {
     `For category "muthivation" both motivating and funny-demotivating lines are good. "aura" = filmy, swag, dialogue-style. "truth"/"dare" = fun questions/challenges for friends.\n` +
     `Reject: preachy, long, needs context, religious/caste/political/sexual/violent, boring.\n` +
     `NEVER write, edit, translate or merge any text. Output ONLY ids.\n` +
-    `Return JSON exactly like {"picks":[{"id":3,"score":9}]} with at most ${max * 2} picks, best first, score 1-10.\n\n${list}`;
+    `Return JSON exactly like {"picks":[{"id":3,"score":9}]} with at most ${max * 3} picks, best first, score 1-10.\n\n${list}`;
   const g = await gemini(env, prompt);
   if (!g.ok) return { err: g.why };
   try {
@@ -898,7 +937,7 @@ async function scoutStart(env, st, mode, only) {
   } else {
     const keys = Object.keys(SCOUT).filter((k) => has(c.cats, k))
       .map((k) => ({ k, key: Math.pow(Math.random(), 1 / SCOUT[k].w) }))
-      .sort((a, b) => b.key - a.key).slice(0, SCOUT_MAX).map((x) => x.k);
+      .sort((a, b) => b.key - a.key).slice(0, SCOUT_SLOTS).map((x) => x.k);
     plan = keys.map((k) => ({ cat: k, src: pickR(Math.random, SCOUT[k].src) }));
   }
   if (!plan.length) return false;
@@ -925,15 +964,16 @@ async function scoutFinish(env, st, run) {
     if (rk.picks && rk.picks.length) {
       ai = true;
       const sorted = rk.picks.sort((a, b) => b.score - a.score);
-      for (const cap of run.only ? [max] : [1, perCat]) {
+      const take = (cap, minScore) => {
         for (const p of sorted) {
+          if (chosen.length >= max) return;
           const c = cands[p.id];
-          if (!c || p.score < 5 || chosen.includes(c) || chosen.filter((x) => x.cat === c.cat).length >= cap) continue;
+          if (!c || p.score < minScore || chosen.includes(c) || chosen.filter((x) => x.cat === c.cat).length >= cap) continue;
           chosen.push(c);
-          if (chosen.length >= max) break;
         }
-        if (chosen.length >= max) break;
-      }
+      };
+      if (run.only) take(max, 1);
+      else { take(1, 5); take(2, 5); take(2, 1); take(3, 1); }
     } else why = rk.err || "AI ne kuch nahi chuna";
     if (!ai) {
       const cnt = {};
@@ -1007,7 +1047,8 @@ async function scoutCmd(env, args, say) {
   if (a === "test") {
     const out = [];
     const t = [
-      { cat: "test", src: wq("Perseverance") }, { cat: "test", src: wq("कबीर", "hi") }, { cat: "test", src: { k: "tod", type: "truth" } },
+      { cat: "test", src: wq("Perseverance") }, { cat: "test", src: hw("कबीर") }, { cat: "test", src: hw("मिर्ज़ा ग़ालिब") },
+      { cat: "test", src: mw("कबीर_के_दोहे", "कबीर") }, { cat: "test", src: film("Sholay") }, { cat: "test", src: { k: "tod", type: "truth" } },
     ];
     for (const s of t) { try { const r = await fetchSlot(env, s); out.push((r.c.length ? "✅ " : "❌ ") + r.log.replace("test: ", "")); } catch (e) { out.push("❌ " + String(e && e.message || e).slice(0, 60)); } }
     const g = await gemini(env, 'Reply with JSON {"ok":true}');
