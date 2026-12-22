@@ -1,4 +1,4 @@
-const VER = "v9";
+const VER = "v10";
 
 const SEED = {
   pelo: { title: "😈 Pelo", lines: [
@@ -146,8 +146,8 @@ const SG_DAILY = 5; // ek user din mein max itni suggestions
 const CUSTOM_CMDS = new Set(["cadd", "cdel", "crm", "clist", "cshow"]);
 const BAD = /(https?:\/\/|www\.|t\.me|tg:\/\/|@)/i;
 
-const RESERVED = new Set(["start","help","id","please","wapas","optout","optin","sambandh","meter","premium","myplan","phelp","suggest","cancel","nopromo","yespromo","paysupport","terms","panel","add","del","list","cats","newcat","rmcat","alias","title","export","set","sync","grant","revoke","refund","promo","promosend","promostat","promostop","reseed","cadd","cdel","crm","clist","cshow"]);
-const OWNER_CMDS = new Set(["panel","add","del","list","cats","newcat","rmcat","alias","title","export","set","sync","grant","revoke","refund","promo","promosend","promostat","promostop","reseed"]);
+const RESERVED = new Set(["start","help","id","please","wapas","optout","optin","sambandh","meter","premium","myplan","phelp","suggest","cancel","nopromo","yespromo","paysupport","terms","panel","add","del","list","cats","newcat","rmcat","alias","title","export","set","sync","grant","revoke","refund","promo","promosend","promostat","promostop","reseed","find","cadd","cdel","crm","clist","cshow"]);
+const OWNER_CMDS = new Set(["panel","add","del","list","cats","newcat","rmcat","alias","title","export","set","sync","grant","revoke","refund","promo","promosend","promostat","promostop","reseed","find"]);
 const MENU = [
   ["start", "👋 Bot ke baare mein"],
   ["premium", "💎 Premium — apni custom commands"],
@@ -163,7 +163,6 @@ const MENU = [
 const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
-const pct = (s) => { let h = 7; for (const c of s) h = (h * 31 + c.charCodeAt(0)) % 101; return h; };
 const clean = (s) => s.trim().slice(0, 300);
 const foot = (env) => (env.BOT_USERNAME ? `\n\n<i>via @${env.BOT_USERNAME}</i>` : "");
 const mention = (u) => `<a href="tg://user?id=${u.id}">${esc(u.first_name || "Dost")}</a>`;
@@ -481,7 +480,7 @@ const promoBody = (d, chat) => ({
 
 async function bcastStep(env) {
   const bc = await jget(env, "bc");
-  if (!bc || bc.status !== "running") return;
+  if (!bc || bc.status !== "running") return false;
   const L = await env.KV.list({ prefix: "usr:", limit: BATCH, ...(bc.cursor ? { cursor: bc.cursor } : {}) });
   for (const k of L.keys) {
     const uid = k.name.slice(4);
@@ -495,6 +494,7 @@ async function bcastStep(env) {
   bc.cursor = L.list_complete ? null : L.cursor;
   if (L.list_complete) { bc.status = "done"; bc.ended = Date.now(); }
   await jput(env, "bc", bc);
+  return true;
 }
 
 // ---------- owner commands ----------
@@ -505,6 +505,8 @@ async function admin(cmd, args, env, say) {
   const name = (parts[0] || "").toLowerCase();
   const tail = parts.slice(1).join(" ");
   const okName = (n) => /^[a-z0-9_]{2,32}$/.test(n) && !RESERVED.has(n);
+
+  if (cmd === "find") return scoutCmd(env, args, say);
 
   if (cmd === "reseed") {
     if (args.trim().toLowerCase() !== "yes")
@@ -687,8 +689,347 @@ async function admin(cmd, args, env, say) {
   }
 }
 
+// ---------- better random: hash + seeded rng (meter/sambandh) ----------
+function hash32(s) {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+  h ^= h >>> 13; h = Math.imul(h, 0x5bd1e995); h ^= h >>> 15;
+  return h >>> 0;
+}
+function rng(seed) {
+  let a = hash32(String(seed));
+  return () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+const istDay = () => new Date(Date.now() + 19800000).toISOString().slice(0, 10);
+const bar = (n) => { const f = Math.round(n / 10); return "█".repeat(f) + "░".repeat(10 - f); };
+const pickR = (r, a) => a[Math.floor(r() * a.length)];
+
+// ---------- /meter ----------
+const METERS = [
+  ["🤪", "Pagalpan"], ["😴", "Aalas"], ["❤️", "Ishq"],
+  ["🧠", "Akal"], ["😎", "Aura"], ["🗣", "Bakchodi"],
+];
+const METER_TOP = [
+  ["Aaj full pagal mode on hai 🤪", "Dimaag ghar pe, body bahar. Sambhal ke!", "Aaj iska kuch nahi ho sakta, pagalpan peak pe hai"],
+  ["Aaj bistar hi iska ghar hai 😴", "Aalas ka CEO, aaj kaam nahi hoga", "Uthne ka plan kal pe shift 🛌"],
+  ["Dil udta hua, aaj kisi pe fida hai ❤️", "Aaj pyaar ki hawa chal rahi hai 💘", "Ishq ka mausam, crush alert 🚨"],
+  ["Aaj dimaag chal raha hai, hairat hai! 🧠", "Akal ka tuition le sakta hai aaj", "Aaj kaam ki baatein karega, notice karo 😳"],
+  ["Aaj entry pe +10000 aura 🗿", "Aura overflow ho raha hai 😎", "Aaj tera din, baaki sab extra 🎬"],
+  ["Aaj group ka mic yahi hai, bakchodi unlimited 🗣", "Bolne se pehle sochta nahi, aaj bhi nahi", "Aaj ban nahi hua toh kismat 😂"],
+];
+const METER_LOW = ["Sab kuch average, boring din 😐", "Aaj kuch khaas nahi, bas existing hai", "Meter bhi confuse hai iska 🤷"];
+
+function meterText(key, htmlName) {
+  const r = rng(`meter|${key}|${istDay()}`);
+  const vals = METERS.map(() => Math.floor(r() * 101));
+  const top = vals.indexOf(Math.max(...vals));
+  const flat = Math.max(...vals) - Math.min(...vals) < 25;
+  const verdict = flat ? pickR(r, METER_LOW) : pickR(r, METER_TOP[top]);
+  const rows = METERS.map(([e, n], i) => `${e} ${n}: ${bar(vals[i])} <b>${vals[i]}%</b>`).join("\n");
+  return `📊 <b>${htmlName ? htmlName + " ka aaj ka meter" : "Aaj ka meter"}</b>\n\n${rows}\n\n💬 <i>${verdict}</i>`;
+}
+
+// ---------- /sambandh ----------
+const LOVE_TIER = [
+  [15, ["Dushmani ke chances zyada hain 💀", "Ek dusre ko dekh ke dono ka mood kharab 😬", "Rehne de bhai, bhagwan bhi haath jod le"]],
+  [35, ["Thoda mushkil hai, par dost ban sakte ho 🤝", "Chemistry ka paper dono ne fail kiya 📉", "Dosti theek, pyaar mein rehne do"]],
+  [55, ["Thoda scope hai 😏 koshish karo", "Half-half case, baaki kismat pe 🎲", "Ek chai date se baat ban sakti hai ☕"]],
+  [75, ["Yaar yeh toh sach mein kuch ban raha hai 👀", "Jodi jam rahi hai, bas confess kar do 💌", "Chemistry strong hai, ab bas himmat chahiye 💪"]],
+  [90, ["Made for each other 💞 shaadi ka card chhapwa lo", "Aise jodi toh filmon mein hoti hai 🎬", "Pakka pakka sambandh, family ko bata do 💍"]],
+  [101, ["Rab ne bana di jodi! 🥹💘", "Destiny ne khud match kiya hai ✨", "Perfect match, ab toh ek ghar bhi le lo 🏠"]],
+];
+function pairParse(args, m) {
+  const r = m.reply_to_message;
+  const me = (m.from.first_name || "Tu").slice(0, 30);
+  const s = args.trim();
+  let p = s.split(/\s*(?:&|\+|\||\/|❤️|💘)\s*|\s+(?:x|aur|and|with)\s+/i).map((x) => x.trim()).filter(Boolean);
+  if (p.length < 2) p = s.split(/\s+/).filter(Boolean);
+  const rn = r && r.from && !r.from.is_bot ? (r.from.first_name || "Dost") : null;
+  if (p.length >= 2) return [p[0].slice(0, 30), p[1].slice(0, 30)];
+  if (p.length === 1) return [rn ? rn.slice(0, 30) : me, p[0].slice(0, 30)];
+  if (rn) return [me, rn.slice(0, 30)];
+  return null;
+}
+function sambandhText(a, b) {
+  const same = a.toLowerCase() === b.toLowerCase();
+  if (same) return `💘 <b>${esc(a)} ❤️ ${esc(b)}</b>\n\n${bar(100)} <b>100%</b>\n<i>Khud se pyaar? Narcissist alert 🪞😂</i>`;
+  const r = rng("love|" + [a, b].map((s) => s.toLowerCase()).sort().join("+"));
+  const love = Math.floor(r() * 101);
+  const chem = Math.max(0, Math.min(100, love + Math.floor(r() * 41) - 20));
+  const fight = Math.floor(r() * 101);
+  const wed = Math.max(0, Math.min(100, love + Math.floor(r() * 51) - 25));
+  const tier = LOVE_TIER.find(([lim]) => love < lim)[1];
+  return `💘 <b>${esc(a)} ❤️ ${esc(b)}</b>\n\n${bar(love)} <b>${love}%</b>\n\n💞 Chemistry: <b>${chem}%</b>\n⚔️ Jhagda: <b>${fight}%</b>\n💍 Shaadi ke chances: <b>${wed}%</b>\n\n💬 <i>${pickR(r, tier)}</i>`;
+}
+
+// ---------- SCOUT: internet se human-made lines chun ke owner ko suggestion cards ----------
+// AI sirf ID chunta hai (rank). Text kabhi AI nahi likhta, source se jaisa mila waisa hi card pe aata hai.
+const SCOUT_MAX = 6;
+const TABOO = /\b(kill|murder|rape|nazi|hitler|jew|jews|muslim|islam|hindu|christian|church|caste|dalit|sex|sexual|porn|nude|naked|suicide|terror)\b/i;
+const wq = (p, h) => ({ k: "wq", p, h: h || "en" });
+const SCOUT = {
+  muthivation: { w: 4, src: [
+    wq("Perseverance"), wq("Failure"), wq("Success"), wq("Courage"), wq("Hope"), wq("Determination"), wq("Discipline"),
+    wq("Pessimism"), wq("Procrastination"), wq("Cynicism"), wq("Laziness"), wq("Boredom"), wq("Time"), wq("Dreams"),
+  ] },
+  shayari: { w: 3, src: [
+    wq("Mirza Ghalib"), wq("Kabir"), wq("Muhammad Iqbal"), wq("Faiz Ahmad Faiz"), wq("Love"), wq("Heartbreak"),
+    wq("मिर्ज़ा ग़ालिब", "hi"), wq("कबीर", "hi"), wq("रहीम", "hi"), wq("रामधारी सिंह दिनकर", "hi"),
+  ] },
+  aura: { w: 3, src: [
+    wq("Sholay"), wq("Deewaar"), wq("Gangs of Wasseypur"), wq("3 Idiots"), wq("Dilwale Dulhania Le Jayenge"),
+    wq("Om Shanti Om"), wq("Zindagi Na Milegi Dobara"), wq("Confidence"), wq("Charisma"), wq("Swagger"),
+  ] },
+  wah: { w: 3, src: [wq("Friendship"), wq("Praise"), wq("Admiration"), wq("Gratitude"), wq("Humor"), wq("Smile"), wq("मित्रता", "hi")] },
+  truth: { w: 2, src: [{ k: "tod", type: "truth" }] },
+  dare: { w: 2, src: [{ k: "tod", type: "dare" }] },
+  pranam: { w: 1, src: [wq("Respect"), wq("Humility"), wq("Teacher"), wq("कबीर", "hi")] },
+  solly: { w: 1, src: [wq("Apology"), wq("Forgiveness"), wq("Regret")] },
+};
+const scUA = (env) => `BaklolBot/1.0 (Telegram fun bot; https://t.me/${env.BOT_USERNAME || "baklolbot"})`;
+const normK = (s) => String(s).toLowerCase().replace(/\{t\}/g, "").replace(/[^a-z0-9\u0900-\u097f]+/g, "");
+const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+
+function wqClean(s) {
+  return s
+    .replace(/<ref[\s\S]*?<\/ref>/gi, "")
+    .replace(/<br\s*\/?>/gi, " / ")
+    .replace(/<[^>]+>/g, "")
+    .replace(/\{\{[^}]*\}\}/g, "")
+    .replace(/\[\[(?:[^\]|]*\|)?([^\]]*)\]\]/g, "$1")
+    .replace(/\[https?:[^\s\]]+\s*([^\]]*)\]/g, "$1")
+    .replace(/'{2,}/g, "")
+    .replace(/&nbsp;/g, " ").replace(/&amp;/g, "&")
+    .replace(/\s+/g, " ").trim();
+}
+function scOk(t) {
+  return t.length >= 25 && t.length <= 240 && !BAD.test(t) && !TABOO.test(t) && !/[{}\[\]<>|]/.test(t) &&
+    /[a-zA-Z\u0900-\u097f]/.test(t) &&
+    !/^(see also|external links|sources|wikipedia|wikisource|commons|isbn|p\.|pp\.)/i.test(t);
+}
+function wqParse(wt) {
+  if (wt.length > 60000) { const st = Math.floor(Math.random() * (wt.length - 60000)); wt = wt.slice(st, st + 60000); }
+  const lines = wt.split("\n");
+  const out = [];
+  for (let i = 1; i < lines.length; i++) {
+    const l = lines[i];
+    if (l.charCodeAt(0) !== 42 || l.charCodeAt(1) === 42) continue;
+    if (l.includes("http") || l.includes("{{")) continue;
+    const text = wqClean(l.slice(1));
+    if (!scOk(text)) continue;
+    const n = lines[i + 1];
+    const by = n && n.charCodeAt(0) === 42 && n.charCodeAt(1) === 42 && n.charCodeAt(2) !== 42 ? wqClean(n.slice(2)).slice(0, 90) : "";
+    out.push({ text, by });
+  }
+  return out;
+}
+
+async function fetchSlot(env, s) {
+  const src = s.src, h = { "user-agent": scUA(env) };
+  if (src.k === "tod") {
+    const u = `https://api.truthordarebot.xyz/v1/${src.type}?rating=pg&rating=pg13`;
+    const rs = await Promise.all(Array.from({ length: 5 }, () => fetch(u, { headers: h }).then((r) => (r.ok ? r.json() : null)).catch(() => null)));
+    const seen = new Set(), c = [];
+    for (const j of rs) {
+      const q = j && j.question ? String(j.question).trim() : "";
+      if (q && !seen.has(q) && scOk(q.length < 25 ? q + "     " : q)) { seen.add(q); c.push({ cat: s.cat, text: q, by: "", src: "truthordarebot.xyz", url: "https://truthordarebot.xyz" }); }
+    }
+    return { c, log: `${s.cat}: truthordare ${c.length}` };
+  }
+  const host = src.h || "en";
+  const r = await fetch(`https://${host}.wikiquote.org/w/api.php?action=parse&format=json&formatversion=2&prop=wikitext&redirects=1&page=${encodeURIComponent(src.p)}`, { headers: h });
+  if (!r.ok) return { c: [], log: `${s.cat}: ${src.p} HTTP ${r.status}` };
+  const j = await r.json();
+  const wt = j.parse && j.parse.wikitext;
+  if (!wt) return { c: [], log: `${s.cat}: ${src.p} page nahi mila` };
+  const url = `https://${host}.wikiquote.org/wiki/${encodeURIComponent(src.p.replace(/ /g, "_"))}`;
+  const c = shuffle(wqParse(wt)).slice(0, 25).map((x) => ({ cat: s.cat, text: x.text, by: x.by, src: `${host}.wikiquote: ${src.p}`, url }));
+  return { c, log: `${s.cat}: ${src.p} ${c.length}` };
+}
+
+async function gemini(env, prompt) {
+  if (!env.GEMINI_API_KEY) return { ok: false, why: "GEMINI_API_KEY set nahi" };
+  const model = env.MODEL_NAME || "gemini-3.5-flash-lite";
+  try {
+    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY },
+      body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: prompt }] }], generationConfig: { temperature: 0.2, responseMimeType: "application/json" } }),
+    });
+    if (!r.ok) return { ok: false, why: `HTTP ${r.status} (model: ${model})` };
+    const j = await r.json();
+    const parts = (j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts) || [];
+    const text = parts.map((p) => p.text || "").join("").replace(/```json|```/g, "").trim();
+    return { ok: true, text, model };
+  } catch (e) { return { ok: false, why: String(e && e.message || e) }; }
+}
+
+async function llmRank(env, cands, max) {
+  const list = cands.map((c, i) => `[${i}] (${c.cat}) ${c.text.slice(0, 220)}`).join("\n");
+  const prompt =
+    `You are a CURATOR, not a writer. Below are numbered lines written by humans, collected from the web.\n` +
+    `Pick the best ones for a Hindi/Hinglish Telegram group fun bot where friends tease, roast or cheer each other.\n` +
+    `Prefer: short, punchy, funny or relatable, works when said to a friend, makes sense without context.\n` +
+    `For category "muthivation" both motivating and funny-demotivating lines are good. "aura" = filmy, swag, dialogue-style. "truth"/"dare" = fun questions/challenges for friends.\n` +
+    `Reject: preachy, long, needs context, religious/caste/political/sexual/violent, boring.\n` +
+    `NEVER write, edit, translate or merge any text. Output ONLY ids.\n` +
+    `Return JSON exactly like {"picks":[{"id":3,"score":9}]} with at most ${max * 2} picks, best first, score 1-10.\n\n${list}`;
+  const g = await gemini(env, prompt);
+  if (!g.ok) return { err: g.why };
+  try {
+    const j = JSON.parse(g.text);
+    const picks = (j.picks || []).filter((p) => Number.isInteger(p.id) && p.id >= 0 && p.id < cands.length).map((p) => ({ id: p.id, score: +p.score || 0 }));
+    return { picks, model: g.model };
+  } catch { return { err: "AI ka JSON samajh nahi aaya" }; }
+}
+
+async function scoutStart(env, st, mode, only) {
+  const c = await getCats(env);
+  let plan = [];
+  if (only) {
+    const srcs = shuffle([...SCOUT[only].src]);
+    const n = srcs[0].k === "tod" ? 2 : 3;
+    for (let i = 0; i < n; i++) plan.push({ cat: only, src: srcs[i % srcs.length] });
+  } else {
+    const keys = Object.keys(SCOUT).filter((k) => has(c.cats, k))
+      .map((k) => ({ k, key: Math.pow(Math.random(), 1 / SCOUT[k].w) }))
+      .sort((a, b) => b.key - a.key).slice(0, SCOUT_MAX).map((x) => x.k);
+    plan = keys.map((k) => ({ cat: k, src: pickR(Math.random, SCOUT[k].src) }));
+  }
+  if (!plan.length) return false;
+  st.run = { t0: Date.now(), mode, only: only || "", i: 0, plan, cands: [], log: [], err: 0 };
+  await jput(env, "sc", st);
+  return true;
+}
+
+async function scoutFinish(env, st, run) {
+  const seen = new Set((await jget(env, "scs")) || []);
+  const bank = {}, dup = new Set(), cands = [];
+  for (const c of run.cands) {
+    const h = hash32(normK(c.text));
+    if (seen.has(h) || dup.has(h)) continue;
+    if (!(c.cat in bank)) bank[c.cat] = new Set((await getLines(env, c.cat)).map((l) => hash32(normK(l))));
+    if (bank[c.cat].has(h)) continue;
+    dup.add(h); c.h = h; cands.push(c);
+  }
+  const max = run.only ? 5 : SCOUT_MAX;
+  const perCat = run.only ? max : 2;
+  let chosen = [], ai = false, why = "";
+  if (cands.length) {
+    const rk = await llmRank(env, cands.slice(0, 160), max);
+    if (rk.picks && rk.picks.length) {
+      ai = true;
+      const sorted = rk.picks.sort((a, b) => b.score - a.score);
+      for (const cap of run.only ? [max] : [1, perCat]) {
+        for (const p of sorted) {
+          const c = cands[p.id];
+          if (!c || p.score < 5 || chosen.includes(c) || chosen.filter((x) => x.cat === c.cat).length >= cap) continue;
+          chosen.push(c);
+          if (chosen.length >= max) break;
+        }
+        if (chosen.length >= max) break;
+      }
+    } else why = rk.err || "AI ne kuch nahi chuna";
+    if (!ai) {
+      const cnt = {};
+      for (const c of shuffle([...cands])) {
+        if ((cnt[c.cat] || 0) >= (run.only ? max : 1) || c.text.length > 170) continue;
+        cnt[c.cat] = (cnt[c.cat] || 0) + 1; chosen.push(c);
+        if (chosen.length >= max) break;
+      }
+    }
+  }
+  const logTxt = run.log.join("\n");
+  await tg(env, "sendMessage", {
+    chat_id: env.OWNER_ID, parse_mode: "HTML", disable_notification: true,
+    text: chosen.length
+      ? `🔎 <b>Scout:</b> ${chosen.length} picks (${cands.length} lines mili)\n${ai ? "🤖 AI ne sirf chuna, text original hai." : "🎲 Random pick (AI: " + esc(why || "off") + ")"}\n\n<code>${esc(logTxt)}</code>`
+      : `🔎 <b>Scout:</b> kuch nahi mila 😕\n\n<code>${esc(logTxt)}</code>\n\n/find test se sources check kar.`,
+  });
+  for (const c of chosen) {
+    const sid = Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36);
+    const rec = { text: c.text, uid: 0, name: "Scout", scout: 1, cat: c.cat, by: c.by, src: c.src, url: c.url, ai };
+    await env.KV.put("sg:" + sid, JSON.stringify(rec), { expirationTtl: 30 * 86400 });
+    const card = sgCard(sid, rec);
+    await tg(env, "sendMessage", { chat_id: env.OWNER_ID, parse_mode: "HTML", text: card.text, reply_markup: KB(card.rows), disable_notification: true, link_preview_options: { is_disabled: true } });
+    seen.add(c.h);
+  }
+  await jput(env, "scs", [...seen].slice(-2500));
+  st.run = null;
+  st.last = { t: Date.now(), n: chosen.length, ai };
+  if (run.mode === "auto") st.next = Date.now() + (chosen.length ? 22 : 6) * 3600e3;
+  await jput(env, "sc", st);
+}
+
+async function scoutStep(env) {
+  if (!env.OWNER_ID) return;
+  const st = (await jget(env, "sc")) || {};
+  if (!st.run) {
+    if (st.off || (st.next && Date.now() < st.next)) return;
+    await scoutStart(env, st, "auto", null);
+    return;
+  }
+  const run = st.run;
+  if (Date.now() - run.t0 > 2 * 3600e3) { st.run = null; st.next = Date.now() + 6 * 3600e3; await jput(env, "sc", st); return; }
+  try {
+    if (run.i < run.plan.length) {
+      const batch = run.plan.slice(run.i, run.i + 2);
+      const res = await Promise.all(batch.map((s) => fetchSlot(env, s).catch((e) => ({ c: [], log: `${s.cat}: error ${String(e && e.message || e).slice(0, 60)}` }))));
+      for (const r of res) { run.cands.push(...r.c); run.log.push(r.log); }
+      run.i += batch.length;
+      await jput(env, "sc", st);
+      return;
+    }
+    await scoutFinish(env, st, run);
+  } catch (e) {
+    run.err = (run.err || 0) + 1;
+    if (run.err >= 3) {
+      st.run = null; st.next = Date.now() + 6 * 3600e3;
+      await tg(env, "sendMessage", { chat_id: env.OWNER_ID, text: "⚠️ Scout fail ho gaya: " + String(e && e.message || e).slice(0, 200) });
+    }
+    await jput(env, "sc", st);
+  }
+}
+
+async function scoutCmd(env, args, say) {
+  const a = args.trim().toLowerCase();
+  const st = (await jget(env, "sc")) || {};
+  if (a === "on" || a === "off") { st.off = a === "off"; await jput(env, "sc", st); return say(a === "off" ? "⏸ Auto scout band. (/find se manual chala sakte ho)" : "▶️ Auto scout on (roz ek baar)."); }
+  if (a === "status") {
+    const seen = ((await jget(env, "scs")) || []).length;
+    return say(`🔎 <b>Scout status</b>\nAuto: ${st.off ? "OFF" : "ON"}\nRun: ${st.run ? `chal raha (${st.run.i}/${st.run.plan.length})` : "idle"}\nAgla auto run: ${st.next ? fmtDate(st.next) + " " + new Date(st.next).toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit" }) : "jaldi"}\nPichla: ${st.last ? `${st.last.n} picks, ${st.last.ai ? "AI" : "random"}` : "—"}\nDekhi hui lines: ${seen}\nGemini key: ${env.GEMINI_API_KEY ? "✅" : "❌ (random pick)"} • Model: ${esc(env.MODEL_NAME || "gemini-3.5-flash-lite")}`);
+  }
+  if (a === "test") {
+    const out = [];
+    const t = [
+      { cat: "test", src: wq("Perseverance") }, { cat: "test", src: wq("कबीर", "hi") }, { cat: "test", src: { k: "tod", type: "truth" } },
+    ];
+    for (const s of t) { try { const r = await fetchSlot(env, s); out.push((r.c.length ? "✅ " : "❌ ") + r.log.replace("test: ", "")); } catch (e) { out.push("❌ " + String(e && e.message || e).slice(0, 60)); } }
+    const g = await gemini(env, 'Reply with JSON {"ok":true}');
+    out.push(g.ok ? `✅ Gemini (${esc(g.model)}) chal raha` : `❌ Gemini: ${esc(g.why)}`);
+    return say("🔎 <b>Scout test</b>\n" + out.join("\n"));
+  }
+  if (st.run) return say(`⏳ Ek scout run chal raha hai (${st.run.i}/${st.run.plan.length}). Cards aane do.`);
+  const only = a && has(SCOUT, a) ? a : null;
+  if (a && !only) return say(`Aise likh:\n/find — mixed picks\n/find muthivation — ek category ke 5 picks\n/find test • /find status • /find on|off\n\nCategories: ${Object.keys(SCOUT).join(", ")}`);
+  const ok = await scoutStart(env, st, only ? "manual" : "manual", only);
+  return say(ok ? "🔎 Scout shuru! Cron har minute chalta hai, toh ~4-8 minute mein cards (Add/Edit/Reject) yahin aayenge." : "❌ Koi category nahi mili (SCOUT wali categories bot mein honi chahiye).");
+}
+
 // ---------- suggestions (/suggest) ----------
 function sgCard(sid, rec) {
+  if (rec.scout) {
+    const link = rec.url ? `<a href="${esc(rec.url)}">${esc(rec.src || "source")}</a>` : esc(rec.src || "");
+    return {
+      text: `🔎 <b>Scout pick</b> → /${esc(rec.cat)}\n\n${esc(rec.text)}\n\n${rec.by ? "✍️ " + esc(rec.by) + "\n" : ""}📎 ${link}\n<i>${rec.ai ? "🤖 AI ne sirf chuna, text original hai" : "🎲 Random pick (AI available nahi)"}</i>`,
+      rows: [[B("✅ Add → /" + rec.cat, `sgc:${sid}:${rec.cat}`)], [B("✏️ Edit", "sge:" + sid), B("📂 Other cat", "sga:" + sid)], [B("🗑 Reject", "sgx:" + sid)]],
+    };
+  }
   return {
     text: `💡 <b>Nayi suggestion</b>\nFrom: ${esc(rec.name || "user")}${rec.un ? " @" + esc(rec.un) : ""} (<code>${rec.uid}</code>)\n\n${esc(rec.text)}`,
     rows: [[B("✏️ Edit", "sge:" + sid), B("➕ Add", "sga:" + sid)], [B("🗑 Reject", "sgx:" + sid)]],
@@ -720,7 +1061,7 @@ const MAIN = {
   rows: [
     [B("📚 Categories", "pn:c"), B("➕ New category", "pn:nc")],
     [B("💎 Premium", "pn:pm"), B("📢 Promo", "pn:pr")],
-    [B("🔄 Sync menu", "pn:sy")],
+    [B("🔎 Scout picks", "pn:sc"), B("🔄 Sync menu", "pn:sy")],
   ],
 };
 
@@ -844,6 +1185,7 @@ async function ownerCb(q, env) {
         return edit("➕ <b>Nayi category</b>\nEk message bhej: <code>naam Title</code>\nExample: <code>jugaad 🛠 Jugaad</code>\n(naam: a-z, 0-9, _)", [[B("❌ Cancel", "pn:m")]]);
       }
       if (a === "sy") return edit(await run("sync", ""), [[B("⬅️ Back", "pn:m")]]);
+      if (a === "sc") return edit(await run("find", ""), [[B("⬅️ Back", "pn:m")]]);
       if (a === "pm")
         return edit("💎 <b>Premium</b>\nKya karna hai?", [
           [B("🎁 Personal do", "gp:personal"), B("🎁 Group do", "gp:group")],
@@ -1150,21 +1492,14 @@ async function handle(u, env) {
   }
 
   if (cmd === "sambandh") {
-    const r = m.reply_to_message;
-    const p = args.split(/\s+/).filter(Boolean);
-    let a, b;
-    if (p.length >= 2) { a = p[0]; b = p[1]; }
-    else if (r && r.from && !r.from.is_bot) { a = m.from.first_name || "Tu"; b = r.from.first_name || "Dost"; }
-    else return send("Aise likh: /sambandh Rahul Priya 💘 (ya kisi ke message par reply kar)");
-    a = a.slice(0, 30); b = b.slice(0, 30);
-    const n = pct([a, b].map((s) => s.toLowerCase()).sort().join("+"));
-    return send(`💘 ${esc(a)} ❤️ ${esc(b)}\nSambandh: <b>${n}%</b> ${n > 75 ? "— shaadi pakki! 💍" : n > 40 ? "— thoda scope hai 😏" : "— rehne de bhai 😅"}`);
+    const p = pairParse(args, m);
+    if (!p) return send("Aise likh: /sambandh Rahul Priya 💘\nYa: <code>/sambandh Rahul & Priya</code>\nYa kisi ke message par reply karke /sambandh (ya /sambandh Naam)");
+    return send(sambandhText(p[0], p[1]));
   }
 
   if (cmd === "meter") {
     const t = target(m, args);
-    const k = t.key + new Date().toISOString().slice(0, 10);
-    return send(`📊 ${t.html ? t.html + " ka aaj ka" : "Aaj ka"} meter:\n🤪 Pagalpan: <b>${pct(k + "a")}%</b>\n😴 Aalas: <b>${pct(k + "b")}%</b>\n❤️ Ishq: <b>${pct(k + "c")}%</b>\n🧠 Akal: <b>${pct(k + "d")}%</b>`, t.to);
+    return send(meterText(t.key, t.html), t.to);
   }
 
   const run = async (lines) => {
@@ -1212,6 +1547,6 @@ export default {
     return new Response("ok");
   },
   async scheduled(event, env, ctx) {
-    ctx.waitUntil(bcastStep(env).catch((e) => console.error("bcast error", e && e.stack ? e.stack : e)));
+    ctx.waitUntil((async () => { if (!(await bcastStep(env))) await scoutStep(env); })().catch((e) => console.error("cron error", e && e.stack ? e.stack : e)));
   },
 };
