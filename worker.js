@@ -104,9 +104,20 @@ const SEED = {
     
   ]},
   aura: { title: "😎 Aura", lines: [
-    "{t} ki entry pe +10000 aura 😎🗿",
-    "Picture abhi baaki hai {t}! 🎬",
-    "{t}, hero banne ke liye pehle zero banna padta hai 💪",
+    " {t} Bhai alag hi level ka banda hai.",
+"{t} ka Aura farming 🥶",
+"{t} Bhai apka knowledge to kamal ka hai",
+" {t} Bro entered the chat. Aura +999.",
+"Silent moves, loud aura.",
+"{t} Bro doesn't chase attention, attention chases bro.",
+"Main character energy detected 👉 {t}",
+"Bro is built different.",
+"Presence speaks louder than words.",
+"{t}'s Aura farming successful!",
+"{t} Bro has unlimited aura storage.",
+"Legend spotted in the group. {t}",
+"Walking W detected",
+"Final boss {t} has entered the group.",
   ]},
   truth: { title: "👀 Truth", lines: [
     "{t}, sach bata: sabse zyada kisko stalk karta hai? 👀",
