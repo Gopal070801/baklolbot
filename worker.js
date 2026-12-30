@@ -1,4 +1,4 @@
-const VER = "v12";
+const VER = "v13";
 
 const SEED = {
   pelo: { title: "😈 Pelo", lines: [
@@ -142,12 +142,11 @@ const NOREFUND = "❌ <b>Non-refundable:</b> payment ke baad kisi bhi halat/circ
 // in categories ko naam/reply ke bina bhi chala sakte hain; baaki sab ko reply ya naam chahiye
 const NOTARGET = new Set(["muthivation", "shayari"]);
 const BATCH = 10; // broadcast: har minute itne users ko promo jaata hai
-const SG_DAILY = 5; // ek user din mein max itni suggestions
 const CUSTOM_CMDS = new Set(["cadd", "cdel", "crm", "clist", "cshow"]);
 const BAD = /(https?:\/\/|www\.|t\.me|tg:\/\/|@)/i;
 
-const RESERVED = new Set(["start","help","id","please","wapas","optout","optin","sambandh","meter","premium","myplan","phelp","suggest","cancel","nopromo","yespromo","paysupport","terms","panel","add","del","list","cats","newcat","rmcat","alias","title","export","set","sync","grant","revoke","refund","promo","promosend","promostat","promostop","reseed","find","loadextra","cadd","cdel","crm","clist","cshow"]);
-const OWNER_CMDS = new Set(["panel","add","del","list","cats","newcat","rmcat","alias","title","export","set","sync","grant","revoke","refund","promo","promosend","promostat","promostop","reseed","find","loadextra"]);
+const RESERVED = new Set(["start","help","id","please","wapas","optout","optin","sambandh","meter","premium","myplan","phelp","suggest","cancel","nopromo","yespromo","paysupport","terms","panel","add","del","list","cats","newcat","rmcat","alias","title","export","set","sync","grant","revoke","refund","promo","promosend","promostat","promostop","reseed","find","loadextra","users","groups","stats","user","syncusers","cadd","cdel","crm","clist","cshow"]);
+const OWNER_CMDS = new Set(["panel","add","del","list","cats","newcat","rmcat","alias","title","export","set","sync","grant","revoke","refund","promo","promosend","promostat","promostop","reseed","find","loadextra","users","groups","stats","user","syncusers"]);
 const MENU = [
   ["start", "👋 Bot ke baare mein"],
   ["premium", "💎 Premium — apni custom commands"],
@@ -512,12 +511,15 @@ async function admin(cmd, args, env, say) {
     const res = [];
     for (const [k, arr] of Object.entries(EXTRA)) {
       if (!has(c.cats, k)) { res.push(`/${k}: category nahi mili`); continue; }
-      const lines = await getLines(env, k, true);
+      let lines = await getLines(env, k, true);
+      const before = lines.length;
+      lines = lines.filter((l) => !/— (Kabir|Rahim)\s*$/.test(l)); // dohe hata do
+      const dropped = before - lines.length;
       const have = new Set(lines.map(normK));
       const add = [];
       for (const l of arr) { const n = normK(l); if (!have.has(n)) { have.add(n); add.push(l); } }
-      if (add.length) await saveLines(env, k, [...lines, ...add].slice(0, 3000));
-      res.push(`/${k}: ${add.length} nayi lines add (total ${lines.length + add.length})`);
+      if (add.length || dropped) await saveLines(env, k, [...lines, ...add].slice(0, 3000));
+      res.push(`/${k}: ${add.length} nayi lines add${dropped ? ", " + dropped + " Kabir/Rahim dohe hata diye" : ""} (total ${lines.length + add.length})`);
     }
     return say("✅ <b>Extra lines</b>\n" + res.join("\n"));
   }
@@ -796,13 +798,11 @@ const SCOUT = {
   muthivation: { w: 4, src: [
     wq("Swami Vivekananda"), wq("A. P. J. Abdul Kalam"), wq("Subhas Chandra Bose"), wq("Bhagat Singh"), wq("Rabindranath Tagore"),
     wq("Chanakya"), wq("Sardar Vallabhbhai Patel"), wq("Ratan Tata"), wq("Sachin Tendulkar"), wq("Virat Kohli"), wq("M. S. Dhoni"),
-    wq("Procrastination"), wq("Pessimism"), wq("Laziness"),
-    mw("कबीर_के_दोहे", "कबीर"), mw("रहीम_के_दोहे", "रहीम"), hw("कबीर"), hw("रहीम"), hw("चाणक्य"),
+    wq("Procrastination"), wq("Pessimism"), wq("Laziness"), hw("चाणक्य"),
   ] },
   shayari: { w: 3, src: [
     hw("मिर्ज़ा ग़ालिब"), hw("गुलज़ार"), hw("राहत इंदौरी"), hw("जॉन एलिया"), hw("बशीर बद्र"), hw("निदा फ़ाज़ली"), hw("अहमद फ़राज़"),
-    hw("साहिर लुधियानवी"), hw("दुष्यंत कुमार"), hw("हरिवंश राय बच्चन"), hw("रामधारी सिंह दिनकर"),
-    mw("बिहारी_के_दोहे", "बिहारी"), mw("रहीम_के_दोहे", "रहीम"), mw("कबीर_के_दोहे", "कबीर"),
+    hw("साहिर लुधियानवी"), hw("दुष्यंत कुमार"), hw("हरिवंश राय बच्चन"),
   ] },
   aura: { w: 3, src: [
     film("Sholay"), film("Deewaar"), film("Gangs of Wasseypur"), film("3 Idiots"), film("Dilwale Dulhania Le Jayenge"), film("Om Shanti Om"),
@@ -819,11 +819,6 @@ const EXTRA = {
     "You cannot believe in God until you believe in yourself. — Swami Vivekananda",
     "Sapne woh nahi jo neend mein aate hain, sapne woh hain jo neend uda dete hain 🌙 — Dr. APJ Abdul Kalam",
     "Suraj ki tarah chamakna hai toh pehle suraj ki tarah jalna padega ☀️ — Dr. APJ Abdul Kalam",
-    "Dheere dheere re mana, dheere sab kuch hoye, mali seenche sau ghada, ritu aaye phal hoye 🌱 — Kabir",
-    "Kaal kare so aaj kar, aaj kare so ab, pal mein parlay hoyegi, bahuri karega kab ⏳ — Kabir",
-    "Bura jo dekhan main chala, bura na milya koye, jo munn khoja aapna, mujhse bura na koye — Kabir",
-    "Rahiman bipati hoo bhali, jo thode din hoy, hit anhit ya jagat mein, jaani parat sab koy — Rahim",
-    "Rahiman dekh baden ko, laghu na dijiye daari, jahan kaam aave sui, kahan karey talwaar — Rahim",
     "Tum mujhe khoon do, main tumhe aazadi dunga 🇮🇳 — Netaji Subhas Chandra Bose",
     "Bahron ko sunane ke liye dhamake ki zaroorat hoti hai 💥 — Bhagat Singh",
     "Haar kar jeetne wale ko baazigar kehte hain 🎯 — Baazigar",
@@ -1189,6 +1184,11 @@ async function scoutSlotWithRetry(env, s) {
 async function scoutStep(env) {
   if (!env.OWNER_ID) return;
   const st = (await jget(env, "sc")) || {};
+  if (hasDB(env) && st.dbc !== istDay()) { // roz ek baar: 120 din se purane events hata do
+    st.dbc = istDay();
+    await jput(env, "sc", st);
+    try { await dbInit(env); await env.DB.prepare("DELETE FROM events WHERE day < ?").bind(dayAgo(120)).run(); } catch {}
+  }
   if (!st.run) {
     if (st.off || (st.next && Date.now() < st.next)) return;
     await scoutStart(env, st, "auto", null, { orig: true, ai: true });
@@ -1240,7 +1240,7 @@ async function scoutCmd(env, args, say) {
     const out = [];
     const t = [
       { cat: "test", src: wq("Swami Vivekananda") }, { cat: "test", src: hw("मिर्ज़ा ग़ालिब") }, { cat: "test", src: hw("गुलज़ार") },
-      { cat: "test", src: mw("कबीर_के_दोहे", "कबीर") }, { cat: "test", src: film("Sholay") },
+      { cat: "test", src: wq("Sachin Tendulkar") }, { cat: "test", src: film("Sholay") },
     ];
     for (const s of t) { try { const r = await fetchSlot(env, s); out.push((r.c.length ? "✅ " : "❌ ") + r.log.replace("test: ", "")); } catch (e) { out.push("❌ " + String(e && e.message || e).slice(0, 60)); } }
     const g = await gemini(env, 'Reply with JSON {"ok":true}');
@@ -1257,6 +1257,225 @@ async function scoutCmd(env, args, say) {
   }
   const ok = await scoutStart(env, st, "manual", only, flags);
   return say(ok ? `🔎 Scout shuru (${label})! Har line alag message mein aayegi, ~5-10 minute lagenge (cron har minute chalta hai).` : "❌ Is category ka bank bot mein nahi mila.");
+}
+
+// ---------- users, groups & usage stats (D1) ----------
+// D1 free plan: 100k rows write/din. KV free plan sirf 1000 writes/din hai, isliye per-command stats KV mein nahi rakhte.
+let DBREADY = false;
+const hasDB = (env) => !!(env.DB && env.DB.prepare);
+async function dbInit(env) {
+  if (DBREADY) return;
+  await env.DB.batch([
+    env.DB.prepare("CREATE TABLE IF NOT EXISTS users (uid INTEGER PRIMARY KEY, name TEXT, un TEXT, lang TEXT, first_seen INTEGER, last_seen INTEGER, started INTEGER DEFAULT 0, cmds INTEGER DEFAULT 0, src TEXT)"),
+    env.DB.prepare("CREATE TABLE IF NOT EXISTS chats (cid INTEGER PRIMARY KEY, title TEXT, type TEXT, first_seen INTEGER, last_seen INTEGER, cmds INTEGER DEFAULT 0, active INTEGER DEFAULT 1)"),
+    env.DB.prepare("CREATE TABLE IF NOT EXISTS events (ts INTEGER, day TEXT, hr INTEGER, uid INTEGER, cid INTEGER, ctype TEXT, cmd TEXT)"),
+    env.DB.prepare("CREATE INDEX IF NOT EXISTS ev_day ON events(day)"),
+  ]);
+  DBREADY = true;
+}
+const fmtD = (ms) => (ms ? new Date(ms).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short" }) : "—");
+const fmtDT = (ms) => new Date(ms).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+const dayAgo = (n) => new Date(Date.now() + 19800000 - n * 86400000).toISOString().slice(0, 10);
+const uref = (id, name, un) => `<a href="tg://user?id=${id}">${esc((name || "user").slice(0, 30))}</a>${un ? " @" + esc(un) : ""}`;
+const botId = (env) => parseInt(String(env.BOT_TOKEN || "").split(":")[0]) || 0;
+
+async function trackUpdate(u, env) {
+  let from, chat, cmd = "", param = "";
+  if (u.inline_query) { from = u.inline_query.from; chat = { id: 0, type: "inline" }; cmd = "inline"; }
+  else if (u.message) {
+    const m = u.message;
+    from = m.from; chat = m.chat;
+    if (!from || !chat) return;
+    const bid = botId(env);
+    if (m.new_chat_members && bid && m.new_chat_members.some((x) => x.id === bid)) return botAdded(env, m);
+    if (m.left_chat_member && bid && m.left_chat_member.id === bid) return botRemoved(env, m);
+    if (!m.text) return;
+    const x = m.text.match(/^\/(\w+)(?:@(\w+))?(?:\s+([\s\S]*))?$/);
+    if (!x) return;
+    if (x[2] && env.BOT_USERNAME && x[2].toLowerCase() !== env.BOT_USERNAME.toLowerCase()) return;
+    cmd = x[1].toLowerCase();
+    param = cmd === "start" ? (x[3] || "").trim().slice(0, 60) : "";
+    if (!RESERVED.has(cmd) && !CUSTOM_CMDS.has(cmd)) {
+      const c = await getCats(env);
+      if (!has(c.cats, cmd) && !has(c.alias, cmd)) return; // doosre bots ki commands count nahi
+    }
+  } else return;
+  if (!from || from.is_bot || isOwner(env, from.id)) return;
+  const priv = chat.type === "private";
+  const now = Date.now();
+
+  if (!hasDB(env)) { // D1 nahi hai: sirf naye user/group ka alert (KV se)
+    if (priv && (await env.KV.get("usr:" + from.id)) === null) await newUserAlert(env, from, param, null);
+    else if (!priv && chat.id && (await env.KV.get("grp:" + chat.id)) === null) {
+      await env.KV.put("grp:" + chat.id, "1");
+      await ownerMsg(env, `🆕 <b>Naye group mein bot use hua</b>\n🏘 ${esc(chat.title || "")} (<code>${chat.id}</code>)\nUser: ${uref(from.id, from.first_name, from.username)}`);
+    }
+    return;
+  }
+  await dbInit(env);
+  const [ru, rc] = await env.DB.batch([
+    env.DB.prepare("SELECT started FROM users WHERE uid=?").bind(from.id),
+    env.DB.prepare("SELECT cid FROM chats WHERE cid=?").bind(chat.id || -1),
+  ]);
+  const urow = ru.results && ru.results[0];
+  let newStart = priv && (!urow || !urow.started);
+  if (newStart && (await env.KV.get("usr:" + from.id)) !== null) newStart = false; // D1 se pehle ka purana user, alert nahi
+  const newGroup = !priv && chat.id && chat.type !== "inline" && !(rc.results && rc.results[0]);
+  const st = [
+    env.DB.prepare("INSERT INTO users(uid,name,un,lang,first_seen,last_seen,started,cmds,src) VALUES(?,?,?,?,?,?,?,1,?) ON CONFLICT(uid) DO UPDATE SET name=excluded.name, un=excluded.un, lang=COALESCE(NULLIF(excluded.lang,''), lang), last_seen=excluded.last_seen, started=MAX(started, excluded.started), cmds=cmds+1, src=COALESCE(NULLIF(src,''), excluded.src)")
+      .bind(from.id, from.first_name || "", from.username || "", from.language_code || "", now, now, priv ? 1 : 0, param || ""),
+    env.DB.prepare("INSERT INTO events(ts,day,hr,uid,cid,ctype,cmd) VALUES(?,?,?,?,?,?,?)")
+      .bind(now, istDay(), new Date(now + 19800000).getUTCHours(), from.id, chat.id || 0, chat.type, cmd),
+  ];
+  if (!priv && chat.id)
+    st.push(env.DB.prepare("INSERT INTO chats(cid,title,type,first_seen,last_seen,cmds,active) VALUES(?,?,?,?,?,1,1) ON CONFLICT(cid) DO UPDATE SET title=excluded.title, last_seen=excluded.last_seen, cmds=cmds+1, active=1")
+      .bind(chat.id, chat.title || "", chat.type, now, now));
+  await env.DB.batch(st);
+  if (newStart) await newUserAlert(env, from, param, true);
+  if (newGroup) await ownerMsg(env, `🆕 <b>Naye group mein bot use hua</b>\n🏘 ${esc(chat.title || "")} (<code>${chat.id}</code>) • ${esc(chat.type)}\nUser: ${uref(from.id, from.first_name, from.username)}`);
+}
+
+async function newUserAlert(env, from, param, db) {
+  let total = "";
+  if (db) {
+    const r = await env.DB.batch([
+      env.DB.prepare("SELECT COUNT(*) c FROM users WHERE started=1"),
+      env.DB.prepare("SELECT COUNT(*) c FROM users WHERE started=1 AND first_seen>=?").bind(Date.parse(istDay() + "T00:00:00+05:30")),
+    ]);
+    total = `\n📊 Total started users: <b>${r[0].results[0].c}</b> (aaj +${r[1].results[0].c})`;
+  }
+  await ownerMsg(env, `🆕 <b>Naya user ne bot start kiya!</b>\n👤 ${uref(from.id, from.first_name, from.username)}\n🆔 <code>${from.id}</code>${from.language_code ? " • 🌐 " + esc(from.language_code) : ""}${param ? "\n🔗 Start param: <code>" + esc(param) + "</code>" : ""}\n🕐 ${fmtDT(Date.now())}${total}`);
+}
+
+async function botAdded(env, m) {
+  const ch = m.chat, by = m.from;
+  if (hasDB(env)) {
+    await dbInit(env);
+    await env.DB.prepare("INSERT INTO chats(cid,title,type,first_seen,last_seen,cmds,active) VALUES(?,?,?,?,?,0,1) ON CONFLICT(cid) DO UPDATE SET title=excluded.title, active=1")
+      .bind(ch.id, ch.title || "", ch.type, Date.now(), Date.now()).run();
+  }
+  let n = "";
+  const r = await (await tg(env, "getChatMemberCount", { chat_id: ch.id })).json().catch(() => null);
+  if (r && r.ok) n = ` • 👥 ${r.result} members`;
+  await ownerMsg(env, `➕ <b>Bot naye group mein add hua!</b>\n🏘 ${esc(ch.title || "")} (<code>${ch.id}</code>)${n}\nAdd kiya: ${by ? uref(by.id, by.first_name, by.username) : "?"}`);
+}
+async function botRemoved(env, m) {
+  if (hasDB(env)) { await dbInit(env); await env.DB.prepare("UPDATE chats SET active=0 WHERE cid=?").bind(m.chat.id).run(); }
+  await ownerMsg(env, `➖ <b>Bot group se hata diya gaya</b>\n🏘 ${esc(m.chat.title || "")} (<code>${m.chat.id}</code>)`);
+}
+
+const NODB = "⚠️ Ye feature D1 database maangta hai (free). Setup:\n1) Cloudflare dashboard → Storage &amp; Databases → D1 SQL Database → Create → naam <code>baklol-db</code>\n2) Database ID copy kar\n3) GitHub repo ki <code>wrangler.jsonc</code> mein ye add kar (kisi doosri key ke baad comma laga ke):\n<code>\"d1_databases\": [{\"binding\": \"DB\", \"database_name\": \"baklol-db\", \"database_id\": \"YAHAN-ID\"}]</code>\n4) Commit → build pass hone do. Tables bot khud bana lega.";
+
+const SORTS = { n: ["first_seen DESC", "🆕 Newest"], a: ["cmds DESC", "🔥 Active"], r: ["last_seen DESC", "👁 Recent"] };
+async function listText(env, kind, sort, page) {
+  if (!hasDB(env)) return { text: NODB, rows: [] };
+  await dbInit(env);
+  const PS = 10;
+  const tbl = kind === "g" ? "chats" : "users";
+  const where = kind === "g" ? "" : "WHERE started=1";
+  const [tot, rows] = await env.DB.batch([
+    env.DB.prepare(`SELECT COUNT(*) c FROM ${tbl} ${where}`),
+    env.DB.prepare(`SELECT * FROM ${tbl} ${where} ORDER BY ${SORTS[sort][0]} LIMIT ${PS} OFFSET ${page * PS}`),
+  ]);
+  const total = tot.results[0].c;
+  const lines = rows.results.map((r, i) => kind === "g"
+    ? `${page * PS + i + 1}. <b>${esc((r.title || "group").slice(0, 30))}</b> <code>${r.cid}</code>${r.active ? "" : " ❌ removed"}\n   📅 ${fmtD(r.first_seen)} • 👁 ${fmtD(r.last_seen)} • ⌨️ ${r.cmds}`
+    : `${page * PS + i + 1}. ${uref(r.uid, r.name, r.un)} <code>${r.uid}</code>\n   📅 ${fmtD(r.first_seen)} • 👁 ${fmtD(r.last_seen)} • ⌨️ ${r.cmds}${r.src ? " • 🔗 " + esc(r.src) : ""}`);
+  const head = kind === "g" ? `🏘 <b>Groups</b> (${total})` : `👥 <b>Users</b> — bot start kiye hue (${total})`;
+  const pages = Math.max(1, Math.ceil(total / PS));
+  const nav = [];
+  if (page > 0) nav.push(B("⬅️", `ls:${kind}${sort}${page - 1}`));
+  nav.push(B(`${page + 1}/${pages}`, `ls:${kind}${sort}${page}`));
+  if ((page + 1) * PS < total) nav.push(B("➡️", `ls:${kind}${sort}${page + 1}`));
+  const sorts = Object.entries(SORTS).map(([k, v]) => B((k === sort ? "• " : "") + v[1], `ls:${kind}${k}0`));
+  return { text: `${head} • ${SORTS[sort][1]}\n\n${lines.join("\n") || "Abhi koi nahi."}`, rows: [nav, sorts, [B("📊 Stats", "st:7"), B("🛠 Panel", "pn:m")]] };
+}
+
+const bars = (n, max) => "▇".repeat(Math.max(n ? 1 : 0, Math.round((n / (max || 1)) * 10)));
+async function statsText(env, p) {
+  if (!hasDB(env)) return { text: NODB, rows: [] };
+  await dbInit(env);
+  const days = p === "all" ? 0 : p === "today" ? 1 : parseInt(p) || 7;
+  const d0 = days ? dayAgo(days - 1) : "0000-00-00";
+  const t0 = days ? Date.parse(d0 + "T00:00:00+05:30") : 1;
+  const q = (s, ...b) => env.DB.prepare(s).bind(...b);
+  const r = await env.DB.batch([
+    q("SELECT COUNT(*) c, SUM(started) s FROM users"),
+    q("SELECT COUNT(*) c FROM users WHERE started=1 AND first_seen>=?", t0),
+    q("SELECT COUNT(DISTINCT uid) c FROM events WHERE day>=?", d0),
+    q("SELECT COUNT(*) c, SUM(active) a FROM chats"),
+    q("SELECT COUNT(*) c FROM chats WHERE first_seen>=?", t0),
+    q("SELECT COUNT(DISTINCT cid) c FROM events WHERE day>=? AND ctype NOT IN ('private','inline')", d0),
+    q("SELECT ctype, COUNT(*) c FROM events WHERE day>=? GROUP BY ctype", d0),
+    q("SELECT cmd, COUNT(*) c FROM events WHERE day>=? GROUP BY cmd ORDER BY c DESC LIMIT 10", d0),
+    q("SELECT day, COUNT(*) c, COUNT(DISTINCT uid) u FROM events WHERE day>=? GROUP BY day ORDER BY day DESC LIMIT 7", d0),
+    q("SELECT hr, COUNT(*) c FROM events WHERE day>=? GROUP BY hr ORDER BY c DESC LIMIT 3", d0),
+    q("SELECT e.uid, u.name, u.un, COUNT(*) c FROM events e LEFT JOIN users u ON u.uid=e.uid WHERE e.day>=? GROUP BY e.uid ORDER BY c DESC LIMIT 5", d0),
+    q("SELECT e.cid, ch.title, COUNT(*) c FROM events e LEFT JOIN chats ch ON ch.cid=e.cid WHERE e.day>=? AND e.ctype NOT IN ('private','inline') GROUP BY e.cid ORDER BY c DESC LIMIT 5", d0),
+    q("SELECT COUNT(DISTINCT uid) c FROM events WHERE day>=?", dayAgo(0)),
+    q("SELECT COUNT(DISTINCT uid) c FROM events WHERE day>=?", dayAgo(6)),
+    q("SELECT COUNT(DISTINCT uid) c FROM events WHERE day>=?", dayAgo(29)),
+  ]);
+  const g = (i) => r[i].results;
+  const u = g(0)[0], ch = g(3)[0];
+  const byType = {};
+  let evTotal = 0;
+  for (const x of g(6)) { byType[x.ctype] = x.c; evTotal += x.c; }
+  const grpEv = evTotal - (byType.private || 0) - (byType.inline || 0);
+  const trend = g(8).slice().reverse();
+  const mx = Math.max(1, ...trend.map((x) => x.c));
+  const [pu, pg, sgp] = await Promise.all([
+    env.KV.list({ prefix: "p:u:", limit: 1000 }), env.KV.list({ prefix: "p:g:", limit: 1000 }), env.KV.list({ prefix: "sg:", limit: 1000 }),
+  ]);
+  const label = days === 0 ? "All time" : days === 1 ? "Aaj" : `Last ${days} din`;
+  const text =
+    `📊 <b>Bot stats — ${label}</b>\n\n` +
+    `👥 <b>Users:</b> ${u.s || 0} started (+${g(1)[0].c} naye) • ${u.c - (u.s || 0)} sirf group se\n` +
+    `🔥 Active: ${g(2)[0].c} • DAU ${g(12)[0].c} • WAU ${g(13)[0].c} • MAU ${g(14)[0].c}\n` +
+    `🏘 <b>Groups:</b> ${ch.c} (${ch.a || 0} active, +${g(4)[0].c} naye) • ${g(5)[0].c} mein use hua\n\n` +
+    `⌨️ <b>Commands:</b> ${evTotal}\nPrivate ${byType.private || 0} • Group ${grpEv} • Inline ${byType.inline || 0}\n\n` +
+    `🏆 <b>Top commands</b>\n${g(7).map((x) => `${x.cmd === "inline" ? "inline (@bot)" : "/" + esc(x.cmd)} — ${x.c}`).join("\n") || "—"}\n\n` +
+    `📈 <b>Din ke hisaab se</b> (cmds / users)\n${trend.map((x) => `${x.day.slice(5)} ${bars(x.c, mx)} ${x.c}/${x.u}`).join("\n") || "—"}\n\n` +
+    `⏰ Peak time (IST): ${g(9).map((x) => `${x.hr}:00 (${x.c})`).join(", ") || "—"}\n\n` +
+    `🥇 <b>Top users</b>\n${g(10).map((x) => `${uref(x.uid, x.name, x.un)} — ${x.c}`).join("\n") || "—"}\n\n` +
+    `🏘 <b>Top groups</b>\n${g(11).map((x) => `${esc((x.title || String(x.cid)).slice(0, 30))} — ${x.c}`).join("\n") || "—"}\n\n` +
+    `💎 Premium: ${pu.keys.length} personal • ${pg.keys.length} group\n💡 Pending suggestions: ${sgp.keys.length}`;
+  const per = ["today", "7", "30", "all"].map((k) => B(k === String(p) ? "• " + k : k, "st:" + k));
+  return { text, rows: [per, [B("👥 Users", "ls:un0"), B("🏘 Groups", "ls:gn0")], [B("🛠 Panel", "pn:m")]] };
+}
+
+async function userDetail(env, id) {
+  if (!hasDB(env)) return NODB;
+  await dbInit(env);
+  const [ur, cm] = await env.DB.batch([
+    env.DB.prepare("SELECT * FROM users WHERE uid=?").bind(id),
+    env.DB.prepare("SELECT cmd, COUNT(*) c FROM events WHERE uid=? GROUP BY cmd ORDER BY c DESC LIMIT 8").bind(id),
+  ]);
+  const r = ur.results[0];
+  if (!r) return "Ye user list mein nahi mila.";
+  return `👤 ${uref(r.uid, r.name, r.un)} <code>${r.uid}</code>\n🌐 ${esc(r.lang || "—")} • ${r.started ? "bot start kiya" : "sirf group se"}\n📅 Pehli baar: ${r.first_seen ? fmtDT(r.first_seen) : "—"}\n👁 Last: ${r.last_seen ? fmtDT(r.last_seen) : "—"}\n⌨️ Commands: ${r.cmds}${r.src ? "\n🔗 Src: " + esc(r.src) : ""}\n\n🏆 ${cm.results.map((x) => `/${esc(x.cmd)} ${x.c}`).join(" • ") || "—"}`;
+}
+
+// purane (D1 se pehle ke) users ko D1 list mein lao — 40 ek baar mein
+async function syncUsers(env, say) {
+  if (!hasDB(env)) return say(NODB);
+  await dbInit(env);
+  const cur = await env.KV.get("syn:cur");
+  const L = await env.KV.list({ prefix: "usr:", limit: 40, ...(cur ? { cursor: cur } : {}) });
+  let n = 0;
+  for (const k of L.keys) {
+    const id = parseInt(k.name.slice(4));
+    if (!id) continue;
+    const ex = await env.DB.prepare("SELECT uid FROM users WHERE uid=?").bind(id).first();
+    if (ex) continue;
+    const info = await (await tg(env, "getChat", { chat_id: id })).json().catch(() => null);
+    const ch = info && info.ok ? info.result : {};
+    await env.DB.prepare("INSERT OR IGNORE INTO users(uid,name,un,lang,first_seen,last_seen,started,cmds,src) VALUES(?,?,?,?,0,0,1,0,'')").bind(id, ch.first_name || "", ch.username || "", "").run();
+    n++;
+  }
+  if (L.list_complete) { await env.KV.delete("syn:cur"); return say(`✅ Sync poora. Is round mein ${n} purane users D1 mein aaye.\n/users se dekho.`); }
+  await env.KV.put("syn:cur", L.cursor);
+  return say(`⏳ ${n} users import hue. Abhi aur bache hain — /syncusers dobara bhejo.`);
 }
 
 // ---------- suggestions (/suggest) ----------
@@ -1282,18 +1501,13 @@ function sgCard(sid, rec) {
 
 async function doSuggest(env, from, text, reply, chat) {
   if (!env.OWNER_ID) return reply("⚠️ Abhi suggestions on nahi hain.");
-  const day = new Date().toISOString().slice(0, 10);
-  const nk = `sgn:${from.id}:${day}`;
-  const n = parseInt(await env.KV.get(nk)) || 0;
-  if (n >= SG_DAILY) return reply(`Aaj ki limit (${SG_DAILY} suggestions) poori ho gayi. Kal phir try kar 🙏`);
-  const lines = String(text).split("\n").map(clean).filter(Boolean).slice(0, 5);
+  const lines = String(text).split("\n").map(clean).filter(Boolean).slice(0, 10);
   if (!lines.length) return reply("Line khaali hai. Dobara bhej.");
   if (lines.some((l) => BAD.test(l))) return reply("❌ Links aur @username allowed nahi hain. Dobara bhej.");
   if (lines.some((l) => l.length < 6)) return reply("Line bahut chhoti hai, thodi achhi si line bhej 🙏");
   const sid = Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36);
   const rec = { text: lines.join("\n"), uid: from.id, name: from.first_name || "", un: from.username || "", gc: chat && chat.title ? String(chat.title).slice(0, 40) : "" };
   await env.KV.put("sg:" + sid, JSON.stringify(rec), { expirationTtl: 30 * 86400 });
-  await env.KV.put(nk, String(n + 1), { expirationTtl: 86400 });
   const card = sgCard(sid, rec);
   const r = await (await tg(env, "sendMessage", { chat_id: env.OWNER_ID, parse_mode: "HTML", text: card.text, reply_markup: KB(card.rows) })).json();
   if (!r.ok) return reply("⚠️ Suggestion abhi pahunch nahi paayi, thodi der baad try kar.");
@@ -1306,6 +1520,7 @@ const MAIN = {
   rows: [
     [B("📚 Categories", "pn:c"), B("➕ New category", "pn:nc")],
     [B("💎 Premium", "pn:pm"), B("📢 Promo", "pn:pr")],
+    [B("📊 Stats", "st:7"), B("👥 Users", "ls:un0"), B("🏘 Groups", "ls:gn0")],
     [B("🔎 Scout picks", "pn:sc"), B("🔄 Sync menu", "pn:sy")],
   ],
 };
@@ -1376,6 +1591,17 @@ async function ownerCb(q, env) {
   await clearState(env, uid);
 
   switch (k) {
+    // ----- users / stats -----
+    case "ls": {
+      const mm = String(a).match(/^([ug])([nar])(\d+)$/);
+      if (!mm) return;
+      const r = await listText(env, mm[1], mm[2], +mm[3]);
+      return edit(r.text, r.rows);
+    }
+    case "st": {
+      const r = await statsText(env, a);
+      return edit(r.text, r.rows);
+    }
     // ----- suggestions -----
     case "sga": {
       const rec = await jget(env, "sg:" + a);
@@ -1573,6 +1799,10 @@ async function textInput(m, env) {
 
 // ---------- main handler ----------
 async function handle(u, env) {
+  try { await trackUpdate(u, env); } catch (e) { console.error("track error", e && e.stack ? e.stack : e); }
+  return handleInner(u, env);
+}
+async function handleInner(u, env) {
   if (u.inline_query) return inline(u.inline_query, env);
   if (u.pre_checkout_query) return precheck(u.pre_checkout_query, env);
   if (u.callback_query) return callback(u.callback_query, env);
@@ -1606,10 +1836,10 @@ async function handle(u, env) {
     const rt = m.reply_to_message && m.reply_to_message.text ? m.reply_to_message.text : "";
     if (args) return doSuggest(env, m.from, args, (t) => send(t, grp ? undefined : null, true), grp ? m.chat : null);
     if (rt) return doSuggest(env, m.from, rt, (t) => send(t, grp ? undefined : null, true), grp ? m.chat : null);
-    if (grp) return send("💡 Group mein aise suggest kar:\n<code>/suggest teri line yahan</code>\nYa kisi achhi line wale message pe reply karke /suggest.\n{t} = jo tag hoga uska naam. Gaali (maa-behen/jaati/dharm/sexual), links aur @user allowed nahi. Din mein max 5.", undefined, true);
+    if (grp) return send("💡 Group mein aise suggest kar:\n<code>/suggest teri line yahan</code>\nYa kisi achhi line wale message pe reply karke /suggest.\n{t} = jo tag hoga uska naam. Gaali (maa-behen/jaati/dharm/sexual), links aur @user allowed nahi.", undefined, true);
     await setState(env, m.from.id, { a: "suggest" });
     return send(
-      "💡 <b>Nayi line suggest karo</b>\nAb apni line bhej (ek message mein max 5 lines, ek line = ek suggestion).\n{t} likhega toh wahan tagged bande ka naam aayega.\nExample: <code>{t} tu toh chalta phirta meme hai 😂</code>\n\nRules: gaali-galoch (maa-behen/jaati/dharm/sexual) nahi, links aur @username nahi. Owner approve karega toh bank mein add hogi.\nCancel: /cancel",
+      "💡 <b>Nayi line suggest karo</b>\nAb apni line bhej (ek message mein max 10 lines, ek line = ek suggestion).\n{t} likhega toh wahan tagged bande ka naam aayega.\nExample: <code>{t} tu toh chalta phirta meme hai 😂</code>\n\nRules: gaali-galoch (maa-behen/jaati/dharm/sexual) nahi, links aur @username nahi. Owner approve karega toh bank mein add hogi.\nCancel: /cancel",
       null, true
     );
   }
@@ -1627,6 +1857,10 @@ async function handle(u, env) {
     }
     if (m.chat.type !== "private") return send("Ye commands sirf private chat mein chalte hain.", null, true);
     if (cmd === "panel") return send(MAIN.text, null, true, KB(MAIN.rows));
+    if (cmd === "users" || cmd === "groups") { const r = await listText(env, cmd === "groups" ? "g" : "u", "n", 0); return send(r.text, null, true, KB(r.rows)); }
+    if (cmd === "stats") { const p = args.toLowerCase(); const r = await statsText(env, p === "today" || p === "all" ? p : String(parseInt(p) || 7)); return send(r.text, null, true, KB(r.rows)); }
+    if (cmd === "user") return send(await userDetail(env, parseInt(args)), null, true);
+    if (cmd === "syncusers") return syncUsers(env, (t) => send(t, null, true));
     return admin(cmd, args, env, (t) => send(t, null, true));
   }
 
