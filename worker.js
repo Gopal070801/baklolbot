@@ -1,4 +1,4 @@
-const VER = "v11";
+const VER = "v12";
 
 const SEED = {
   pelo: { title: "😈 Pelo", lines: [
@@ -104,20 +104,9 @@ const SEED = {
     
   ]},
   aura: { title: "😎 Aura", lines: [
-    " {t} Bhai alag hi level ka banda hai.",
-"{t} ka Aura farming 🥶",
-"{t} Bhai apka knowledge to kamal ka hai",
-" {t} Bro entered the chat. Aura +999.",
-"Silent moves, loud aura.",
-"{t} Bro doesn't chase attention, attention chases bro.",
-"Main character energy detected 👉 {t}",
-"Bro is built different.",
-"Presence speaks louder than words.",
-"{t}'s Aura farming successful!",
-"{t} Bro has unlimited aura storage.",
-"Legend spotted in the group. {t}",
-"Walking W detected",
-"Final boss {t} has entered the group.",
+    "{t} ki entry pe +10000 aura 😎🗿",
+    "Picture abhi baaki hai {t}! 🎬",
+    "{t}, hero banne ke liye pehle zero banna padta hai 💪",
   ]},
   truth: { title: "👀 Truth", lines: [
     "{t}, sach bata: sabse zyada kisko stalk karta hai? 👀",
@@ -157,13 +146,13 @@ const SG_DAILY = 5; // ek user din mein max itni suggestions
 const CUSTOM_CMDS = new Set(["cadd", "cdel", "crm", "clist", "cshow"]);
 const BAD = /(https?:\/\/|www\.|t\.me|tg:\/\/|@)/i;
 
-const RESERVED = new Set(["start","help","id","please","wapas","optout","optin","sambandh","meter","premium","myplan","phelp","suggest","cancel","nopromo","yespromo","paysupport","terms","panel","add","del","list","cats","newcat","rmcat","alias","title","export","set","sync","grant","revoke","refund","promo","promosend","promostat","promostop","reseed","find","cadd","cdel","crm","clist","cshow"]);
-const OWNER_CMDS = new Set(["panel","add","del","list","cats","newcat","rmcat","alias","title","export","set","sync","grant","revoke","refund","promo","promosend","promostat","promostop","reseed","find"]);
+const RESERVED = new Set(["start","help","id","please","wapas","optout","optin","sambandh","meter","premium","myplan","phelp","suggest","cancel","nopromo","yespromo","paysupport","terms","panel","add","del","list","cats","newcat","rmcat","alias","title","export","set","sync","grant","revoke","refund","promo","promosend","promostat","promostop","reseed","find","loadextra","cadd","cdel","crm","clist","cshow"]);
+const OWNER_CMDS = new Set(["panel","add","del","list","cats","newcat","rmcat","alias","title","export","set","sync","grant","revoke","refund","promo","promosend","promostat","promostop","reseed","find","loadextra"]);
 const MENU = [
   ["start", "👋 Bot ke baare mein"],
   ["premium", "💎 Premium — apni custom commands"],
   ["myplan", "📋 Mera plan (private chat)"],
-  ["suggest", "💡 Nayi line suggest karo (private)"],
+  ["suggest", "💡 Nayi line suggest karo"],
   ["sambandh", "💘 Sambandh % 🌚"],
   ["meter", "📊 Aaj ka meter"],
   ["please", "bhai muje rehne de 🤧🙏🏻"],
@@ -519,6 +508,20 @@ async function admin(cmd, args, env, say) {
 
   if (cmd === "find") return scoutCmd(env, args, say);
 
+  if (cmd === "loadextra") {
+    const res = [];
+    for (const [k, arr] of Object.entries(EXTRA)) {
+      if (!has(c.cats, k)) { res.push(`/${k}: category nahi mili`); continue; }
+      const lines = await getLines(env, k, true);
+      const have = new Set(lines.map(normK));
+      const add = [];
+      for (const l of arr) { const n = normK(l); if (!have.has(n)) { have.add(n); add.push(l); } }
+      if (add.length) await saveLines(env, k, [...lines, ...add].slice(0, 3000));
+      res.push(`/${k}: ${add.length} nayi lines add (total ${lines.length + add.length})`);
+    }
+    return say("✅ <b>Extra lines</b>\n" + res.join("\n"));
+  }
+
   if (cmd === "reseed") {
     if (args.trim().toLowerCase() !== "yes")
       return say("⚠️ <b>/reseed yes</b> likhoge toh 10 default categories ki saari lines bank.js wali lines se REPLACE ho jaayengi (/add se ya suggestion se jodi hui lines bhi udengi). Tumhari banayi nayi categories, alias aur premium custom commands safe rahenge.\n\nPakka ho toh: <code>/reseed yes</code>");
@@ -780,34 +783,78 @@ function sambandhText(a, b) {
 
 // ---------- SCOUT: internet se human-made lines chun ke owner ko suggestion cards ----------
 // AI sirf ID chunta hai (rank). Text kabhi AI nahi likhta, source se jaisa mila waisa hi card pe aata hai.
-const SCOUT_MAX = 5; // ek /find mein itne cards, har ek alag message mein
-const SCOUT_SLOTS = 6; // itne sources fetch hote hain (1 extra buffer)
+const SCOUT_MAX = 5; // ek /find mein 5 original + 5 AI-written, har ek alag message mein
+const SCOUT_SLOTS = 6; // original ke liye itne sources fetch hote hain (buffer ke saath)
 // Sirf Hindi (Devanagari), Hinglish aur English. Translation / dusri scripts allowed nahi.
 const TABOO = /\b(kill|murder|rape|nazi|hitler|jew|jews|muslim|islam|hindu|christian|church|caste|dalit|sex|sexual|porn|nude|naked|suicide|terror)\b|(मस्जिद|मंदिर|मुल्ला|मुसलमान|हिन्दू|हिंदू|काफिर|जाति|धर्म|पाखंड)/i;
 const wq = (p, h, o) => ({ k: "wq", p, h: h || "en", ...(o || {}) });
 const mw = (p, who) => ({ k: "mw", p, who: who || "", base: "https://bharatdiscovery.org/w/api.php", view: "https://bharatdiscovery.org/india/", fmt: "doha" });
 const film = (p) => wq(p, "en", { fmt: "film" });
 const hw = (p) => wq(p, "hi", { who: p });
+// Original (human-made) sources: Indian-relevant. Truth/dare/wah etc. ke liye AI-written lines use hoti hain.
 const SCOUT = {
   muthivation: { w: 4, src: [
-    wq("Perseverance"), wq("Failure"), wq("Success"), wq("Courage"), wq("Hope"), wq("Determination"), wq("Discipline"),
-    wq("Pessimism"), wq("Procrastination"), wq("Cynicism"), wq("Laziness"), wq("Boredom"), wq("Time"), wq("Dreams"),
-    mw("कबीर_के_दोहे", "कबीर"), mw("रहीम_के_दोहे", "रहीम"), hw("कबीर"), hw("रहीम"),
+    wq("Swami Vivekananda"), wq("A. P. J. Abdul Kalam"), wq("Subhas Chandra Bose"), wq("Bhagat Singh"), wq("Rabindranath Tagore"),
+    wq("Chanakya"), wq("Sardar Vallabhbhai Patel"), wq("Ratan Tata"), wq("Sachin Tendulkar"), wq("Virat Kohli"), wq("M. S. Dhoni"),
+    wq("Procrastination"), wq("Pessimism"), wq("Laziness"),
+    mw("कबीर_के_दोहे", "कबीर"), mw("रहीम_के_दोहे", "रहीम"), hw("कबीर"), hw("रहीम"), hw("चाणक्य"),
   ] },
   shayari: { w: 3, src: [
-    hw("मिर्ज़ा ग़ालिब"), hw("रामधारी सिंह दिनकर"), hw("हरिवंश राय बच्चन"), hw("कबीर"), hw("रहीम"),
-    mw("कबीर_के_दोहे", "कबीर"), mw("रहीम_के_दोहे", "रहीम"), mw("बिहारी_के_दोहे", "बिहारी"), mw("तुलसीदास_के_दोहे", "तुलसीदास"),
-    wq("Love"), wq("Heartbreak"),
+    hw("मिर्ज़ा ग़ालिब"), hw("गुलज़ार"), hw("राहत इंदौरी"), hw("जॉन एलिया"), hw("बशीर बद्र"), hw("निदा फ़ाज़ली"), hw("अहमद फ़राज़"),
+    hw("साहिर लुधियानवी"), hw("दुष्यंत कुमार"), hw("हरिवंश राय बच्चन"), hw("रामधारी सिंह दिनकर"),
+    mw("बिहारी_के_दोहे", "बिहारी"), mw("रहीम_के_दोहे", "रहीम"), mw("कबीर_के_दोहे", "कबीर"),
   ] },
   aura: { w: 3, src: [
-    film("Sholay"), film("Deewaar"), film("Gangs of Wasseypur"), film("3 Idiots"), film("Dilwale Dulhania Le Jayenge"),
-    film("Om Shanti Om"), film("Zindagi Na Milegi Dobara"), film("Dabangg"), film("Singham"), wq("Confidence"), wq("Charisma"), wq("Swagger"),
+    film("Sholay"), film("Deewaar"), film("Gangs of Wasseypur"), film("3 Idiots"), film("Dilwale Dulhania Le Jayenge"), film("Om Shanti Om"),
+    film("Zindagi Na Milegi Dobara"), film("Dabangg"), film("Singham"), film("Don"), film("Baazigar"), film("Kuch Kuch Hota Hai"),
+    film("Munna Bhai M.B.B.S."), film("Hera Pheri"), film("Rang De Basanti"), film("Chak De! India"), film("Dangal"), film("Jab We Met"),
+    film("Mughal-e-Azam"), wq("Amitabh Bachchan"), wq("Shah Rukh Khan"), wq("Rajinikanth"),
   ] },
-  wah: { w: 3, src: [wq("Friendship"), wq("Praise"), wq("Admiration"), wq("Gratitude"), wq("Humor"), wq("Smile"), hw("मित्रता")] },
-  truth: { w: 2, src: [{ k: "tod", type: "truth" }] },
-  dare: { w: 2, src: [{ k: "tod", type: "dare" }] },
-  pranam: { w: 1, src: [wq("Respect"), wq("Humility"), wq("Teacher"), mw("कबीर_के_दोहे", "कबीर"), hw("कबीर")] },
-  solly: { w: 1, src: [wq("Apology"), wq("Forgiveness"), wq("Regret")] },
+};
+// /loadextra se bank mein jodi jaati hain (famous + unique motivation). Pehle se jo hain unhe nahi chhedta.
+const EXTRA = {
+  muthivation: [
+    "Utho, jaago aur tab tak mat ruko jab tak manzil na mil jaye 🔥 — Swami Vivekananda",
+    "Arise, awake and stop not till the goal is reached. 🔥 — Swami Vivekananda",
+    "You cannot believe in God until you believe in yourself. — Swami Vivekananda",
+    "Sapne woh nahi jo neend mein aate hain, sapne woh hain jo neend uda dete hain 🌙 — Dr. APJ Abdul Kalam",
+    "Suraj ki tarah chamakna hai toh pehle suraj ki tarah jalna padega ☀️ — Dr. APJ Abdul Kalam",
+    "Dheere dheere re mana, dheere sab kuch hoye, mali seenche sau ghada, ritu aaye phal hoye 🌱 — Kabir",
+    "Kaal kare so aaj kar, aaj kare so ab, pal mein parlay hoyegi, bahuri karega kab ⏳ — Kabir",
+    "Bura jo dekhan main chala, bura na milya koye, jo munn khoja aapna, mujhse bura na koye — Kabir",
+    "Rahiman bipati hoo bhali, jo thode din hoy, hit anhit ya jagat mein, jaani parat sab koy — Rahim",
+    "Rahiman dekh baden ko, laghu na dijiye daari, jahan kaam aave sui, kahan karey talwaar — Rahim",
+    "Tum mujhe khoon do, main tumhe aazadi dunga 🇮🇳 — Netaji Subhas Chandra Bose",
+    "Bahron ko sunane ke liye dhamake ki zaroorat hoti hai 💥 — Bhagat Singh",
+    "Haar kar jeetne wale ko baazigar kehte hain 🎯 — Baazigar",
+    "Kaabil bano, kamyabi jhak maar ke peeche aayegi 🎓 — 3 Idiots",
+    "Agar kisi cheez ko dil se chaaho, toh poori kaynaat use tumse milane ki koshish mein lag jaati hai ✨ — Om Shanti Om",
+    "Jo log aaj tujhe 'tu kar nahi payega' bolte hain na, unke screenshots rakh le — jeet ke baad bhejne mein maza aayega 😏",
+    "Raat ke 3 baje tu padh raha hai aur duniya reel dekh rahi hai, fark yahin se shuru hota hai 🌙📚",
+    "Gira toh kya hua, mitti jhaad aur chal; jisne try hi nahi kiya wo gira nahi, bas ruka hua hai 🚶",
+    "Result aane se pehle tension, result ke baad naya tension — beta yahi zindagi hai, chal padhai kar 😌",
+    "Kal se pakka padhunga — is line ne ab tak 200 kal barbaad kiye hain, aaj ka din bacha le 📖",
+    "Sapne bade rakh, alarm usse bhi bada; snooze se aaj tak koi officer nahi bana ⏰",
+    "Tu kamzor nahi hai bhai, bas 'ek aur reel' ne tera poora tournament kha liya 📱",
+    "Failure sirf ek baar teacher banta hai, baar baar aaye toh dost; dosti nibha mat, aage badh 🤝",
+    "Kisi ki success dekh ke jalna band kar, uske 5 saal ke struggle ki reel nahi banti 🎞️",
+    "Zindagi easy mode pe nahi aati, hum hi tutorial skip kar dete hain 🎮",
+    "Jis din lage ab bas, usi din ek page aur padh le — wahi page paper mein aayega 😂📚",
+    "Chai thandi ho jaye toh dobara garam ho jaati hai, tu bhi ho sakta hai; microwave ka wait mat kar, aag khud bhar ☕🔥",
+    "Rishtedar poochte rahenge 'kab ho raha hai?' — tu bas aisa ban ki wahi sawal teri success party ka invitation ban jaye 🎉",
+    "Dukh sabko hai, bas kuch log uspe gaana bana lete hain aur kuch business 🎶💼",
+    "Aaj thak gaya hai? Theek hai, 5 minute baith. Par 5 minute 5 ghante na ban jaye, yahi poora game hai ⏳",
+    "Dark truth: koi nahi aayega bachane. Good news: tu khud ek Avenger hai, bas trailer abhi release nahi hua 🦸",
+    "Failure ho gaya? Mubarak ho, ab tu un logon mein hai jinhone try kiya, baaki sab comment section mein hain 🥳",
+    "Mehnat kar, warna ek din 'kaash' hi tera sabse pakka dost ban jayega 🥲",
+    "Dusron se compare mat kar, unka Instagram tera behind-the-scenes nahi hai 🎬",
+    "Sharma ji ka beta bhi kabhi fail hua hoga, bas uska result WhatsApp pe viral nahi hua 😅",
+    "Paisa sab kuch nahi hota, par jab EMI ka message aata hai na, tab saari philosophy bhool jaati hai 💸😂",
+    "Aaj ka dard kal ki kahani hai; bas dhyan rakhna kahani mein tu hero ho, side character nahi 🎬",
+    "Dil toota hai toh kya hua, ab focus career pe — kam se kam wo ghosting nahi karega 📈💔",
+    "Jo padhai se bhaag raha hai wahi kal 'kaash padh leta' wali story daalega; tu sahi side pe reh 📚",
+    "Kamyabi ka koi lift nahi hota bhai, seedhiyan hi hain — aur lift kharab hai ye bhi pata hai 🪜",
+  ],
 };
 const scUA = (env) => `BaklolBot/1.0 (Telegram fun bot; https://t.me/${env.BOT_USERNAME || "baklolbot"})`;
 const normK = (s) => String(s).toLowerCase().replace(/\{t\}/g, "").replace(/[^a-z0-9\u0900-\u097f]+/g, "");
@@ -902,14 +949,14 @@ async function fetchSlot(env, s) {
   return { c, log: `${s.cat}: ${name} ${c.length}` };
 }
 
-async function gemini(env, prompt) {
+async function gemini(env, prompt, opt) {
   if (!env.GEMINI_API_KEY) return { ok: false, why: "GEMINI_API_KEY set nahi" };
   const model = env.MODEL_NAME || "gemini-3.5-flash-lite";
   try {
     const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
       method: "POST",
       headers: { "content-type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY },
-      body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: prompt }] }], generationConfig: { temperature: 0.2, responseMimeType: "application/json" } }),
+      body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: prompt }] }], generationConfig: { temperature: opt && opt.temp != null ? opt.temp : 0.2, responseMimeType: "application/json" } }),
     });
     if (!r.ok) return { ok: false, why: `HTTP ${r.status} (model: ${model})` };
     const j = await r.json();
@@ -919,14 +966,57 @@ async function gemini(env, prompt) {
   } catch (e) { return { ok: false, why: String(e && e.message || e) }; }
 }
 
-async function llmRank(env, cands, max) {
+// bank ki asli lines (gaali wali chhod ke) — AI ko style samjhane ke liye
+const RUDE = /(l#nd|l@ude|g#nd|chut|bhos|lund|laude|lauda|gand|randi|randwa|bokachoda|jhat|jhatu|chodu|lulli|lalit|\bmc\b|\bbc\b)/i;
+async function bankSamples(env, cat, n) {
+  const l = (await getLines(env, cat)).filter((x) => !RUDE.test(x) && x.length < 200);
+  return shuffle([...l]).slice(0, n);
+}
+const NEEDS_T = new Set(["wah", "aura", "truth", "dare", "pranam", "solly", "pelo", "fry"]);
+const MOODS = {
+  shayari: ["funny (relatable desi struggle, rhyming couplet)", "dark humour (hopeless but funny)", "love (sweet, filmi)", "breakup (dard-e-dil with a witty twist)", "motivating (josh, rhyming couplet)", "yaari/dosti", "attitude/swag"],
+  muthivation: ["classic josh (sincere, punchy)", "funny demotivation (sarcastic)", "dark reality check", "student/exam struggle", "paisa/career hustle"],
+  aura: ["filmi swag / aura points for the tagged person"],
+  wah: ["tareef with funny exaggeration for the tagged person"],
+  truth: ["spicy but harmless truth question for desi friends"],
+  dare: ["doable dare using phone/Telegram/WhatsApp, no danger"],
+  pranam: ["funny respectful 'pranam' for the tagged person"],
+  solly: ["cute funny sorry for the tagged person"],
+};
+function aiSlots(only, n) {
+  const slots = [];
+  let cats;
+  if (only) cats = Array(n).fill(only);
+  else {
+    cats = ["shayari", "muthivation", "shayari"];
+    const pool = [["aura", 2], ["truth", 2], ["dare", 2], ["wah", 2], ["muthivation", 1], ["shayari", 1]]
+      .map(([k, w]) => ({ k, key: Math.pow(Math.random(), 1 / w) })).sort((a, b) => b.key - a.key);
+    cats.push(pool[0].k, pool[1].k, pool[2].k);
+  }
+  // mood alag-alag rakhne ke liye ek hi category ke moods pehle shuffle
+  const moodList = {};
+  for (const c of new Set(cats)) moodList[c] = shuffle([...MOODS[c]]);
+  const idx = {};
+  for (const cat of cats) { idx[cat] = (idx[cat] || 0); slots.push({ cat, mood: moodList[cat][idx[cat] % moodList[cat].length] }); idx[cat]++; }
+  return slots;
+}
+const LANG_BAD = /[^\x00-\x7f\u0900-\u097f\u2018-\u201f\u2013\u2014\u2026\u00a0\u20b9\u{1F300}-\u{1FAFF}\u2600-\u27BF]/u;
+function aiOk(t, cat) {
+  if (t.length < 12 || t.length > 230 || BAD.test(t) || TABOO.test(t) || RUDE.test(t) || LANG_BAD.test(t) || /[<>|]/.test(t)) return false;
+  const hasT = t.includes("{t}");
+  if (NEEDS_T.has(cat) ? false : hasT) return false;
+  return true;
+}
+
+async function llmRank(env, cands, max, ex) {
   const list = cands.map((c, i) => `[${i}] (${c.cat}) ${c.text.slice(0, 220)}`).join("\n");
   const prompt =
     `You are a CURATOR, not a writer. Below are numbered lines written by humans, collected from the web.\n` +
-    `Pick the best ones for a Hindi/Hinglish Telegram group fun bot where friends tease, roast or cheer each other.\n` +
-    `Prefer: short, punchy, funny or relatable, works when said to a friend, makes sense without context.\n` +
-    `For category "muthivation" both motivating and funny-demotivating lines are good. "aura" = filmy, swag, dialogue-style. "truth"/"dare" = fun questions/challenges for friends.\n` +
-    `Reject: preachy, long, needs context, religious/caste/political/sexual/violent, boring.\n` +
+    `Pick the best ones for "Baklol Bot", a Hinglish Telegram fun bot for INDIAN college-age friend groups.\n` +
+    `Our bank's vibe (real examples):\n${ex}\n\n` +
+    `Prefer: Indian relevance (Indian figures, desi context, Bollywood), famous-but-not-overused or surprising, short, punchy, quotable, works said to a friend, makes sense without context.\n` +
+    `For "muthivation" both sincere josh and funny/dark demotivation work. For "shayari" prefer a MIX of moods: funny, dark, love, breakup, josh. "aura" = filmi swag/dialogue.\n` +
+    `Reject: foreign/Western context, long speeches, needs context, preachy, boring, religious/caste/political/sexual/violent.\n` +
     `NEVER write, edit, translate or merge any text. Output ONLY ids.\n` +
     `Return JSON exactly like {"picks":[{"id":3,"score":9}]} with at most ${max * 3} picks, best first, score 1-10.\n\n${list}`;
   const g = await gemini(env, prompt);
@@ -938,26 +1028,44 @@ async function llmRank(env, cands, max) {
   } catch { return { err: "AI ka JSON samajh nahi aaya" }; }
 }
 
-async function scoutStart(env, st, mode, only) {
+async function scoutStart(env, st, mode, only, flags) {
   const c = await getCats(env);
+  const f = flags || { orig: true, ai: true };
   let plan = [];
-  if (only) {
-    const srcs = shuffle([...SCOUT[only].src]);
-    const n = srcs[0].k === "tod" ? 2 : 3;
-    for (let i = 0; i < n; i++) plan.push({ cat: only, src: srcs[i % srcs.length] });
-  } else {
-    const keys = Object.keys(SCOUT).filter((k) => has(c.cats, k))
-      .map((k) => ({ k, key: Math.pow(Math.random(), 1 / SCOUT[k].w) }))
-      .sort((a, b) => b.key - a.key).slice(0, SCOUT_SLOTS).map((x) => x.k);
-    plan = keys.map((k) => ({ cat: k, src: pickR(Math.random, SCOUT[k].src) }));
+  if (f.orig) {
+    if (only) {
+      if (SCOUT[only]) {
+        const srcs = shuffle([...SCOUT[only].src]);
+        for (let i = 0; i < 3; i++) plan.push({ cat: only, src: srcs[i % srcs.length] });
+      }
+    } else {
+      const keys = Object.keys(SCOUT).filter((k) => has(c.cats, k));
+      const tot = keys.reduce((s, k) => s + SCOUT[k].w, 0);
+      for (let i = 0; i < SCOUT_SLOTS && keys.length; i++) {
+        let r = Math.random() * tot, k = keys[0];
+        for (const x of keys) { r -= SCOUT[x].w; if (r <= 0) { k = x; break; } }
+        plan.push({ cat: k, src: pickR(Math.random, SCOUT[k].src) });
+      }
+    }
   }
-  if (!plan.length) return false;
-  st.run = { t0: Date.now(), mode, only: only || "", i: 0, plan, cands: [], log: [], err: 0 };
+  const stage = plan.length ? "fetch" : f.ai ? "ai" : "";
+  if (!stage) return false;
+  st.run = { t0: Date.now(), mode, only: only || "", ai: !!f.ai, stage, i: 0, plan, cands: [], log: [], err: 0, sent: 0, usedAI: false };
   await jput(env, "sc", st);
   return true;
 }
 
-async function scoutFinish(env, st, run) {
+const newSid = () => Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36) + Math.floor(Math.random() * 36).toString(36);
+async function sendCard(env, rec) {
+  const sid = newSid();
+  await env.KV.put("sg:" + sid, JSON.stringify(rec), { expirationTtl: 30 * 86400 });
+  const card = sgCard(sid, rec);
+  await tg(env, "sendMessage", { chat_id: env.OWNER_ID, parse_mode: "HTML", text: card.text, reply_markup: KB(card.rows), disable_notification: true, link_preview_options: { is_disabled: true } });
+}
+const ownerMsg = (env, text) => tg(env, "sendMessage", { chat_id: env.OWNER_ID, parse_mode: "HTML", disable_notification: true, text });
+
+// 5 "original" (internet/sources se) lines — AI sirf chunta hai
+async function scoutOrig(env, run) {
   const seen = new Set((await jget(env, "scs")) || []);
   const bank = {}, dup = new Set(), cands = [];
   for (const c of run.cands) {
@@ -967,11 +1075,14 @@ async function scoutFinish(env, st, run) {
     if (bank[c.cat].has(h)) continue;
     dup.add(h); c.h = h; cands.push(c);
   }
-  const max = run.only ? 5 : SCOUT_MAX;
+  const max = SCOUT_MAX;
   const perCat = run.only ? max : 2;
-  let chosen = [], ai = false, why = "";
+  const chosen = [];
+  let ai = false, why = "";
   if (cands.length) {
-    const rk = await llmRank(env, cands.slice(0, 160), max);
+    let ex = "";
+    for (const k of [...new Set(cands.map((c) => c.cat))]) ex += `[${k}]\n` + (await bankSamples(env, k, 6)).map((x) => "- " + x).join("\n") + "\n";
+    const rk = await llmRank(env, cands.slice(0, 160), max, ex);
     if (rk.picks && rk.picks.length) {
       ai = true;
       const sorted = rk.picks.sort((a, b) => b.score - a.score);
@@ -983,38 +1094,96 @@ async function scoutFinish(env, st, run) {
           chosen.push(c);
         }
       };
-      if (run.only) take(max, 1);
-      else { take(1, 5); take(2, 5); take(2, 1); take(3, 1); }
+      if (run.only) take(max, 1); else { take(1, 5); take(2, 5); take(2, 1); take(3, 1); take(max, 1); }
     } else why = rk.err || "AI ne kuch nahi chuna";
     if (!ai) {
       const cnt = {};
       for (const c of shuffle([...cands])) {
-        if ((cnt[c.cat] || 0) >= (run.only ? max : 1) || c.text.length > 170) continue;
+        if ((cnt[c.cat] || 0) >= (run.only ? max : 2) || c.text.length > 170) continue;
         cnt[c.cat] = (cnt[c.cat] || 0) + 1; chosen.push(c);
         if (chosen.length >= max) break;
       }
     }
   }
   const logTxt = run.log.join("\n");
-  await tg(env, "sendMessage", {
-    chat_id: env.OWNER_ID, parse_mode: "HTML", disable_notification: true,
-    text: chosen.length
-      ? `🔎 <b>Scout:</b> ${chosen.length} picks (${cands.length} lines mili)\n${ai ? "🤖 AI ne sirf chuna, text original hai." : "🎲 Random pick (AI: " + esc(why || "off") + ")"}\n\n<code>${esc(logTxt)}</code>`
-      : `🔎 <b>Scout:</b> kuch nahi mila 😕\n\n<code>${esc(logTxt)}</code>\n\n/find test se sources check kar.`,
-  });
+  await ownerMsg(env, chosen.length
+    ? `📚 <b>Original lines:</b> ${chosen.length} picks (${cands.length} mili)\n${ai ? "🤖 AI ne sirf chuna, text original hai." : "🎲 Random pick (AI: " + esc(why || "off") + ")"}\n\n<code>${esc(logTxt)}</code>`
+    : `📚 <b>Original lines:</b> kuch nahi mila 😕\n\n<code>${esc(logTxt)}</code>\n\n/find test se sources check kar.`);
   for (const c of chosen) {
-    const sid = Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36);
-    const rec = { text: c.text, uid: 0, name: "Scout", scout: 1, cat: c.cat, by: c.by, src: c.src, url: c.url, ai };
-    await env.KV.put("sg:" + sid, JSON.stringify(rec), { expirationTtl: 30 * 86400 });
-    const card = sgCard(sid, rec);
-    await tg(env, "sendMessage", { chat_id: env.OWNER_ID, parse_mode: "HTML", text: card.text, reply_markup: KB(card.rows), disable_notification: true, link_preview_options: { is_disabled: true } });
+    await sendCard(env, { text: c.text, uid: 0, name: "Scout", scout: 1, cat: c.cat, by: c.by, src: c.src, url: c.url, ai });
     seen.add(c.h);
   }
+  run.sent += chosen.length;
   await jput(env, "scs", [...seen].slice(-2500));
+}
+
+// 5 AI-written lines — bank ki asli lines dekh ke, usi style mein
+async function scoutAI(env, run) {
+  const c = await getCats(env);
+  const slots = aiSlots(run.only, 6).filter((s) => has(c.cats, s.cat)); // 6 maange, jo reject ho unki jagah 5 poore ho jayein
+  if (!slots.length) { await ownerMsg(env, "✨ AI lines: is category ka bank nahi mila."); return; }
+  let ex = "";
+  for (const k of [...new Set(slots.map((s) => s.cat))]) ex += `\n[${k}] real lines from our bank:\n` + (await bankSamples(env, k, 10)).map((x) => "- " + x).join("\n") + "\n";
+  const spec = slots.map((s, i) => `${i + 1}) category=${s.cat}; mood=${s.mood}; ${NEEDS_T.has(s.cat) ? "include {t} exactly once (placeholder for the tagged person's name, like in the examples)" : "do NOT use {t}"}`).join("\n");
+  const prompt =
+    `You write lines for "Baklol Bot", a Telegram fun bot used in Indian college-age friend groups. Language: Roman Hinglish (Hindi in English letters), exactly how a desi friend texts.\n` +
+    `Study the REAL lines below and match their voice, rhythm, slang, humour level and emoji habits. Do NOT copy or lightly rephrase them; invent fresh ideas.\n${ex}\n` +
+    `Write ONE new line for each spec:\n${spec}\n\n` +
+    `Quality rules:\n` +
+    `- Must sound human and specific, like a witty friend, NOT like an AI quote generator. No "journey of life" / "never give up" cliches, no moral lecture, no "Remember:" openers.\n` +
+    `- Use everyday desi details when they fit (chai, tuition, result, OTP, gharwale, rishtedar, hostel/mess, reels, crush, EMI, cricket, Bollywood, board exams, sharma ji ka beta) but give every line a DIFFERENT angle.\n` +
+    `- Shayari = 2 short rhyming lines joined with ", " with the punch/twist in line 2. Funny, dark, love and breakup moods are all welcome.\n` +
+    `- Vary length and structure. Max 2 emoji. Max 180 characters. No hashtags, links or @.\n` +
+    `- Strictly avoid: religion, caste, politics, real people, sexual content, gaali/slurs, self-harm.\n` +
+    `Return ONLY JSON: {"lines":[{"i":1,"text":"..."}]}`;
+  const g = await gemini(env, prompt, { temp: 1 });
+  if (!g.ok) { await ownerMsg(env, `✨ <b>AI lines</b> nahi ban payi: ${esc(g.why)}`); return; }
+  let arr = [];
+  try { arr = (JSON.parse(g.text).lines || []); } catch { await ownerMsg(env, "✨ AI ka JSON samajh nahi aaya, dobara /find ai try kar."); return; }
+  const seen = new Set((await jget(env, "scs")) || []);
+  const bank = {};
+  let n = 0;
+  const mk = [];
+  for (const it of arr) {
+    const s = slots[(+it.i || 0) - 1];
+    if (!s || !it.text) continue;
+    let t = String(it.text).replace(/\s+/g, " ").trim();
+    if (NEEDS_T.has(s.cat) && !t.includes("{t}")) t = "{t}, " + t;
+    if (!aiOk(t, s.cat)) continue;
+    const h = hash32(normK(t));
+    if (!(s.cat in bank)) bank[s.cat] = new Set((await getLines(env, s.cat)).map((l) => hash32(normK(l))));
+    if (seen.has(h) || bank[s.cat].has(h)) continue;
+    mk.push({ s, t, h });
+  }
+  mk.splice(5);
+  await ownerMsg(env, `✨ <b>AI-written lines:</b> ${mk.length} (tumhari bank ki style pe, Edit karke polish kar sakte ho)`);
+  for (const x of mk) {
+    await sendCard(env, { text: x.t, uid: 0, name: "AI", scout: 1, gen: 1, cat: x.s.cat, mood: x.s.mood.split(" (")[0], by: "", src: "", url: "", ai: true });
+    seen.add(x.h); n++;
+  }
+  run.sent += n; run.usedAI = true;
+  await jput(env, "scs", [...seen].slice(-2500));
+}
+
+async function scoutDone(env, st, run) {
   st.run = null;
-  st.last = { t: Date.now(), n: chosen.length, ai };
-  if (run.mode === "auto") st.next = Date.now() + (chosen.length ? 22 : 6) * 3600e3;
+  st.last = { t: Date.now(), n: run.sent };
+  if (run.mode === "auto") st.next = Date.now() + (run.sent ? 22 : 6) * 3600e3;
   await jput(env, "sc", st);
+}
+
+async function scoutSlotWithRetry(env, s) {
+  const bad = (e) => ({ c: [], log: `${s.cat}: error ${String(e && e.message || e).slice(0, 60)}` });
+  let r = await fetchSlot(env, s).catch(bad);
+  const tried = [s.src];
+  for (let k = 0; k < 2 && r.c.length < 3; k++) {
+    const alts = SCOUT[s.cat].src.filter((x) => !tried.includes(x));
+    if (!alts.length) break;
+    const alt = pickR(Math.random, alts); tried.push(alt);
+    const r2 = await fetchSlot(env, { cat: s.cat, src: alt }).catch(bad);
+    r = { c: [...r.c, ...r2.c], log: r.log + " → " + r2.log };
+  }
+  return r;
 }
 
 async function scoutStep(env) {
@@ -1022,21 +1191,33 @@ async function scoutStep(env) {
   const st = (await jget(env, "sc")) || {};
   if (!st.run) {
     if (st.off || (st.next && Date.now() < st.next)) return;
-    await scoutStart(env, st, "auto", null);
+    await scoutStart(env, st, "auto", null, { orig: true, ai: true });
     return;
   }
   const run = st.run;
   if (Date.now() - run.t0 > 2 * 3600e3) { st.run = null; st.next = Date.now() + 6 * 3600e3; await jput(env, "sc", st); return; }
   try {
-    if (run.i < run.plan.length) {
-      const batch = run.plan.slice(run.i, run.i + 2);
-      const res = await Promise.all(batch.map((s) => fetchSlot(env, s).catch((e) => ({ c: [], log: `${s.cat}: error ${String(e && e.message || e).slice(0, 60)}` }))));
-      for (const r of res) { run.cands.push(...r.c); run.log.push(r.log); }
-      run.i += batch.length;
-      await jput(env, "sc", st);
-      return;
+    if (run.stage === "fetch") {
+      if (run.i < run.plan.length) {
+        const batch = run.plan.slice(run.i, run.i + 2);
+        const res = await Promise.all(batch.map((s) => scoutSlotWithRetry(env, s)));
+        for (const r of res) { run.cands.push(...r.c); run.log.push(r.log); }
+        run.i += batch.length;
+        await jput(env, "sc", st);
+        return;
+      }
+      run.stage = "orig";
     }
-    await scoutFinish(env, st, run);
+    if (run.stage === "orig") {
+      await scoutOrig(env, run);
+      if (run.ai) { run.stage = "ai"; run.cands = []; await jput(env, "sc", st); return; }
+      return scoutDone(env, st, run);
+    }
+    if (run.stage === "ai") {
+      await scoutAI(env, run);
+      return scoutDone(env, st, run);
+    }
+    st.run = null; await jput(env, "sc", st);
   } catch (e) {
     run.err = (run.err || 0) + 1;
     if (run.err >= 3) {
@@ -1053,42 +1234,53 @@ async function scoutCmd(env, args, say) {
   if (a === "on" || a === "off") { st.off = a === "off"; await jput(env, "sc", st); return say(a === "off" ? "⏸ Auto scout band. (/find se manual chala sakte ho)" : "▶️ Auto scout on (roz ek baar)."); }
   if (a === "status") {
     const seen = ((await jget(env, "scs")) || []).length;
-    return say(`🔎 <b>Scout status</b>\nAuto: ${st.off ? "OFF" : "ON"}\nRun: ${st.run ? `chal raha (${st.run.i}/${st.run.plan.length})` : "idle"}\nAgla auto run: ${st.next ? fmtDate(st.next) + " " + new Date(st.next).toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit" }) : "jaldi"}\nPichla: ${st.last ? `${st.last.n} picks, ${st.last.ai ? "AI" : "random"}` : "—"}\nDekhi hui lines: ${seen}\nGemini key: ${env.GEMINI_API_KEY ? "✅" : "❌ (random pick)"} • Model: ${esc(env.MODEL_NAME || "gemini-3.5-flash-lite")}`);
+    return say(`🔎 <b>Scout status</b>\nAuto: ${st.off ? "OFF" : "ON"}\nRun: ${st.run ? `chal raha (${st.run.stage})` : "idle"}\nAgla auto run: ${st.next ? fmtDate(st.next) + " " + new Date(st.next).toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit" }) : "jaldi"}\nPichla: ${st.last ? `${st.last.n} cards` : "—"}\nDekhi hui lines: ${seen}\nGemini key: ${env.GEMINI_API_KEY ? "✅" : "❌ (bina key ke AI lines nahi banengi)"} • Model: ${esc(env.MODEL_NAME || "gemini-3.5-flash-lite")}`);
   }
   if (a === "test") {
     const out = [];
     const t = [
-      { cat: "test", src: wq("Perseverance") }, { cat: "test", src: hw("कबीर") }, { cat: "test", src: hw("मिर्ज़ा ग़ालिब") },
-      { cat: "test", src: mw("कबीर_के_दोहे", "कबीर") }, { cat: "test", src: film("Sholay") }, { cat: "test", src: { k: "tod", type: "truth" } },
+      { cat: "test", src: wq("Swami Vivekananda") }, { cat: "test", src: hw("मिर्ज़ा ग़ालिब") }, { cat: "test", src: hw("गुलज़ार") },
+      { cat: "test", src: mw("कबीर_के_दोहे", "कबीर") }, { cat: "test", src: film("Sholay") },
     ];
     for (const s of t) { try { const r = await fetchSlot(env, s); out.push((r.c.length ? "✅ " : "❌ ") + r.log.replace("test: ", "")); } catch (e) { out.push("❌ " + String(e && e.message || e).slice(0, 60)); } }
     const g = await gemini(env, 'Reply with JSON {"ok":true}');
     out.push(g.ok ? `✅ Gemini (${esc(g.model)}) chal raha` : `❌ Gemini: ${esc(g.why)}`);
     return say("🔎 <b>Scout test</b>\n" + out.join("\n"));
   }
-  if (st.run) return say(`⏳ Ek scout run chal raha hai (${st.run.i}/${st.run.plan.length}). Cards aane do.`);
-  const only = a && has(SCOUT, a) ? a : null;
-  if (a && !only) return say(`Aise likh:\n/find — mixed picks\n/find muthivation — ek category ke 5 picks\n/find test • /find status • /find on|off\n\nCategories: ${Object.keys(SCOUT).join(", ")}`);
-  const ok = await scoutStart(env, st, only ? "manual" : "manual", only);
-  return say(ok ? "🔎 Scout shuru! Cron har minute chalta hai, toh ~4-8 minute mein cards (Add/Edit/Reject) yahin aayenge." : "❌ Koi category nahi mili (SCOUT wali categories bot mein honi chahiye).");
+  if (st.run) return say(`⏳ Ek scout run chal raha hai (${st.run.stage}). Cards aane do.`);
+  let only = null, flags = { orig: true, ai: true }, label = "5 original + 5 AI-written";
+  if (a === "ai") { flags = { orig: false, ai: true }; label = "5 AI-written"; }
+  else if (a === "orig") { flags = { orig: true, ai: false }; label = "5 original"; }
+  else if (a) {
+    if (has(MOODS, a)) { only = a; label = `/${a} ke 5 AI-written` + (has(SCOUT, a) ? " + 5 original" : ""); if (!has(SCOUT, a)) flags = { orig: false, ai: true }; }
+    else return say(`Aise likh:\n/find — 5 original + 5 AI-written\n/find ai — sirf AI-written\n/find orig — sirf original\n/find shayari — ek category pe\n/find test • /find status • /find on|off\n\nCategories: ${Object.keys(MOODS).join(", ")}`);
+  }
+  const ok = await scoutStart(env, st, "manual", only, flags);
+  return say(ok ? `🔎 Scout shuru (${label})! Har line alag message mein aayegi, ~5-10 minute lagenge (cron har minute chalta hai).` : "❌ Is category ka bank bot mein nahi mila.");
 }
 
 // ---------- suggestions (/suggest) ----------
 function sgCard(sid, rec) {
+  if (rec.scout && rec.gen) {
+    return {
+      text: `✨ <b>AI-written</b> → /${esc(rec.cat)}${rec.mood ? " • " + esc(rec.mood) : ""}\n\n${esc(rec.text)}\n\n<i>🤖 Tumhari bank ki style pe AI ne likhi. Pasand na aaye toh Edit karo ya Reject.</i>`,
+      rows: [[B("✅ Add → /" + rec.cat, `sgc:${sid}:${rec.cat}`)], [B("✏️ Edit", "sge:" + sid), B("📂 Other cat", "sga:" + sid)], [B("🗑 Reject", "sgx:" + sid)]],
+    };
+  }
   if (rec.scout) {
     const link = rec.url ? `<a href="${esc(rec.url)}">${esc(rec.src || "source")}</a>` : esc(rec.src || "");
     return {
-      text: `🔎 <b>Scout pick</b> → /${esc(rec.cat)}\n\n${esc(rec.text)}\n\n${rec.by ? "✍️ " + esc(rec.by) + "\n" : ""}📎 ${link}\n<i>${rec.ai ? "🤖 AI ne sirf chuna, text original hai" : "🎲 Random pick (AI available nahi)"}</i>`,
+      text: `📚 <b>Original pick</b> → /${esc(rec.cat)}\n\n${esc(rec.text)}\n\n${rec.by ? "✍️ " + esc(rec.by) + "\n" : ""}📎 ${link}\n<i>${rec.ai ? "🤖 AI ne sirf chuna, text original hai" : "🎲 Random pick (AI available nahi)"}</i>`,
       rows: [[B("✅ Add → /" + rec.cat, `sgc:${sid}:${rec.cat}`)], [B("✏️ Edit", "sge:" + sid), B("📂 Other cat", "sga:" + sid)], [B("🗑 Reject", "sgx:" + sid)]],
     };
   }
   return {
-    text: `💡 <b>Nayi suggestion</b>\nFrom: ${esc(rec.name || "user")}${rec.un ? " @" + esc(rec.un) : ""} (<code>${rec.uid}</code>)\n\n${esc(rec.text)}`,
+    text: `💡 <b>Nayi suggestion</b>\nFrom: ${esc(rec.name || "user")}${rec.un ? " @" + esc(rec.un) : ""} (<code>${rec.uid}</code>)${rec.gc ? "\nGroup: " + esc(rec.gc) : ""}\n\n${esc(rec.text)}`,
     rows: [[B("✏️ Edit", "sge:" + sid), B("➕ Add", "sga:" + sid)], [B("🗑 Reject", "sgx:" + sid)]],
   };
 }
 
-async function doSuggest(env, from, text, reply) {
+async function doSuggest(env, from, text, reply, chat) {
   if (!env.OWNER_ID) return reply("⚠️ Abhi suggestions on nahi hain.");
   const day = new Date().toISOString().slice(0, 10);
   const nk = `sgn:${from.id}:${day}`;
@@ -1097,14 +1289,15 @@ async function doSuggest(env, from, text, reply) {
   const lines = String(text).split("\n").map(clean).filter(Boolean).slice(0, 5);
   if (!lines.length) return reply("Line khaali hai. Dobara bhej.");
   if (lines.some((l) => BAD.test(l))) return reply("❌ Links aur @username allowed nahi hain. Dobara bhej.");
+  if (lines.some((l) => l.length < 6)) return reply("Line bahut chhoti hai, thodi achhi si line bhej 🙏");
   const sid = Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36);
-  const rec = { text: lines.join("\n"), uid: from.id, name: from.first_name || "", un: from.username || "" };
+  const rec = { text: lines.join("\n"), uid: from.id, name: from.first_name || "", un: from.username || "", gc: chat && chat.title ? String(chat.title).slice(0, 40) : "" };
   await env.KV.put("sg:" + sid, JSON.stringify(rec), { expirationTtl: 30 * 86400 });
   await env.KV.put(nk, String(n + 1), { expirationTtl: 86400 });
   const card = sgCard(sid, rec);
   const r = await (await tg(env, "sendMessage", { chat_id: env.OWNER_ID, parse_mode: "HTML", text: card.text, reply_markup: KB(card.rows) })).json();
   if (!r.ok) return reply("⚠️ Suggestion abhi pahunch nahi paayi, thodi der baad try kar.");
-  return reply("✅ Suggestion bhej di! Owner approve karega toh bank mein add ho jayegi. Thanks 🙏");
+  return reply(chat ? "✅ Suggestion owner ko bhej di! Add hui toh DM aayega (bot ko private mein ek baar /start kar le). Thanks 🙏" : "✅ Suggestion bhej di! Owner approve karega toh bank mein add ho jayegi. Thanks 🙏");
 }
 
 // ---------- owner panel (buttons) ----------
@@ -1408,8 +1601,12 @@ async function handle(u, env) {
   if (cmd === "cancel") { await clearState(env, m.from.id); return send("✅ Cancel kar diya.", null, true); }
 
   if (cmd === "suggest") {
-    if (m.chat.type !== "private") return send(`💡 Suggestion bot ke private chat mein bhejte hain: https://t.me/${env.BOT_USERNAME || "bot"}`, undefined, true);
-    if (args) return doSuggest(env, m.from, args, (t) => send(t, null, true));
+    const grp = m.chat.type !== "private";
+    if (m.from.is_bot || m.from.id === 1087968824) return send("Anonymous admin se suggest nahi hoga — Remain Anonymous off karke try kar 🙏", undefined, true);
+    const rt = m.reply_to_message && m.reply_to_message.text ? m.reply_to_message.text : "";
+    if (args) return doSuggest(env, m.from, args, (t) => send(t, grp ? undefined : null, true), grp ? m.chat : null);
+    if (rt) return doSuggest(env, m.from, rt, (t) => send(t, grp ? undefined : null, true), grp ? m.chat : null);
+    if (grp) return send("💡 Group mein aise suggest kar:\n<code>/suggest teri line yahan</code>\nYa kisi achhi line wale message pe reply karke /suggest.\n{t} = jo tag hoga uska naam. Gaali (maa-behen/jaati/dharm/sexual), links aur @user allowed nahi. Din mein max 5.", undefined, true);
     await setState(env, m.from.id, { a: "suggest" });
     return send(
       "💡 <b>Nayi line suggest karo</b>\nAb apni line bhej (ek message mein max 5 lines, ek line = ek suggestion).\n{t} likhega toh wahan tagged bande ka naam aayega.\nExample: <code>{t} tu toh chalta phirta meme hai 😂</code>\n\nRules: gaali-galoch (maa-behen/jaati/dharm/sexual) nahi, links aur @username nahi. Owner approve karega toh bank mein add hogi.\nCancel: /cancel",
@@ -1517,7 +1714,7 @@ async function handle(u, env) {
       `<b>🎲 Extra</b>\n` +
       `/meter — aaj ka pagalpan, aalas, ishq, akal meter\n` +
       `/sambandh — do naam ka ship % 💘\n` +
-      `/suggest — nayi line suggest karo (private mein) 💡\n` +
+      `/suggest — nayi line suggest karo (group ya private mein) 💡\n` +
       `/premium — apni custom commands banao 💎\n` +
       `/myplan — mera plan (private mein)\n\n` +
       `<b>📌 Use kaise kare</b>\n` +
