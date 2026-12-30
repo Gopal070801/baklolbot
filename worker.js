@@ -1,4 +1,4 @@
-const VER = "v13";
+const VER = "v13.1";
 
 const SEED = {
   pelo: { title: "😈 Pelo", lines: [
@@ -1276,7 +1276,21 @@ async function dbInit(env) {
 const fmtD = (ms) => (ms ? new Date(ms).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short" }) : "—");
 const fmtDT = (ms) => new Date(ms).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 const dayAgo = (n) => new Date(Date.now() + 19800000 - n * 86400000).toISOString().slice(0, 10);
-const uref = (id, name, un) => `<a href="tg://user?id=${id}">${esc((name || "user").slice(0, 30))}</a>${un ? " @" + esc(un) : ""}`;
+const cut = (s, n) => Array.from(String(s || "")).slice(0, n).join("");
+const uref = (id, name, un) => `<b>${esc(cut(name, 30) || "user")}</b>${un ? " @" + esc(un) : ""}`; // link nahi: deleted/blocked user ka link poora message fail kar deta hai
+const ulink = (id, name, un) => `<a href="tg://user?id=${id}">${esc(cut(name, 30) || "user")}</a>${un ? " @" + esc(un) : ""}`; // sirf abhi bot use karne wale ke liye
+const plain = (t) => String(t).replace(/<[^>]+>/g, "").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
+// HTML reject ho jaye toh plain text mein bhej do (error ke saath), taaki kabhi chup na rahe
+async function tgSafe(env, method, body) {
+  const r = await tg(env, method, body);
+  let j = null;
+  try { j = await r.clone().json(); } catch {}
+  if (j && !j.ok && body.parse_mode) {
+    const { parse_mode, ...rest } = body;
+    return tg(env, method, { ...rest, text: plain(body.text).slice(0, 3900) + "\n\n⚠️ Formatting error: " + String(j.description || "").slice(0, 120) });
+  }
+  return r;
+}
 const botId = (env) => parseInt(String(env.BOT_TOKEN || "").split(":")[0]) || 0;
 
 async function trackUpdate(u, env) {
@@ -1308,7 +1322,7 @@ async function trackUpdate(u, env) {
     if (priv && (await env.KV.get("usr:" + from.id)) === null) await newUserAlert(env, from, param, null);
     else if (!priv && chat.id && (await env.KV.get("grp:" + chat.id)) === null) {
       await env.KV.put("grp:" + chat.id, "1");
-      await ownerMsg(env, `🆕 <b>Naye group mein bot use hua</b>\n🏘 ${esc(chat.title || "")} (<code>${chat.id}</code>)\nUser: ${uref(from.id, from.first_name, from.username)}`);
+      await ownerMsg(env, `🆕 <b>Naye group mein bot use hua</b>\n🏘 ${esc(chat.title || "")} (<code>${chat.id}</code>)\nUser: ${ulink(from.id, from.first_name, from.username)}`);
     }
     return;
   }
@@ -1332,7 +1346,7 @@ async function trackUpdate(u, env) {
       .bind(chat.id, chat.title || "", chat.type, now, now));
   await env.DB.batch(st);
   if (newStart) await newUserAlert(env, from, param, true);
-  if (newGroup) await ownerMsg(env, `🆕 <b>Naye group mein bot use hua</b>\n🏘 ${esc(chat.title || "")} (<code>${chat.id}</code>) • ${esc(chat.type)}\nUser: ${uref(from.id, from.first_name, from.username)}`);
+  if (newGroup) await ownerMsg(env, `🆕 <b>Naye group mein bot use hua</b>\n🏘 ${esc(chat.title || "")} (<code>${chat.id}</code>) • ${esc(chat.type)}\nUser: ${ulink(from.id, from.first_name, from.username)}`);
 }
 
 async function newUserAlert(env, from, param, db) {
@@ -1344,7 +1358,7 @@ async function newUserAlert(env, from, param, db) {
     ]);
     total = `\n📊 Total started users: <b>${r[0].results[0].c}</b> (aaj +${r[1].results[0].c})`;
   }
-  await ownerMsg(env, `🆕 <b>Naya user ne bot start kiya!</b>\n👤 ${uref(from.id, from.first_name, from.username)}\n🆔 <code>${from.id}</code>${from.language_code ? " • 🌐 " + esc(from.language_code) : ""}${param ? "\n🔗 Start param: <code>" + esc(param) + "</code>" : ""}\n🕐 ${fmtDT(Date.now())}${total}`);
+  await ownerMsg(env, `🆕 <b>Naya user ne bot start kiya!</b>\n👤 ${ulink(from.id, from.first_name, from.username)}\n🆔 <code>${from.id}</code>${from.language_code ? " • 🌐 " + esc(from.language_code) : ""}${param ? "\n🔗 Start param: <code>" + esc(param) + "</code>" : ""}\n🕐 ${fmtDT(Date.now())}${total}`);
 }
 
 async function botAdded(env, m) {
@@ -1357,7 +1371,7 @@ async function botAdded(env, m) {
   let n = "";
   const r = await (await tg(env, "getChatMemberCount", { chat_id: ch.id })).json().catch(() => null);
   if (r && r.ok) n = ` • 👥 ${r.result} members`;
-  await ownerMsg(env, `➕ <b>Bot naye group mein add hua!</b>\n🏘 ${esc(ch.title || "")} (<code>${ch.id}</code>)${n}\nAdd kiya: ${by ? uref(by.id, by.first_name, by.username) : "?"}`);
+  await ownerMsg(env, `➕ <b>Bot naye group mein add hua!</b>\n🏘 ${esc(ch.title || "")} (<code>${ch.id}</code>)${n}\nAdd kiya: ${by ? ulink(by.id, by.first_name, by.username) : "?"}`);
 }
 async function botRemoved(env, m) {
   if (hasDB(env)) { await dbInit(env); await env.DB.prepare("UPDATE chats SET active=0 WHERE cid=?").bind(m.chat.id).run(); }
@@ -1379,7 +1393,7 @@ async function listText(env, kind, sort, page) {
   ]);
   const total = tot.results[0].c;
   const lines = rows.results.map((r, i) => kind === "g"
-    ? `${page * PS + i + 1}. <b>${esc((r.title || "group").slice(0, 30))}</b> <code>${r.cid}</code>${r.active ? "" : " ❌ removed"}\n   📅 ${fmtD(r.first_seen)} • 👁 ${fmtD(r.last_seen)} • ⌨️ ${r.cmds}`
+    ? `${page * PS + i + 1}. <b>${esc(cut(r.title || "group", 30))}</b> <code>${r.cid}</code>${r.active ? "" : " ❌ removed"}\n   📅 ${fmtD(r.first_seen)} • 👁 ${fmtD(r.last_seen)} • ⌨️ ${r.cmds}`
     : `${page * PS + i + 1}. ${uref(r.uid, r.name, r.un)} <code>${r.uid}</code>\n   📅 ${fmtD(r.first_seen)} • 👁 ${fmtD(r.last_seen)} • ⌨️ ${r.cmds}${r.src ? " • 🔗 " + esc(r.src) : ""}`);
   const head = kind === "g" ? `🏘 <b>Groups</b> (${total})` : `👥 <b>Users</b> — bot start kiye hue (${total})`;
   const pages = Math.max(1, Math.ceil(total / PS));
@@ -1438,7 +1452,7 @@ async function statsText(env, p) {
     `📈 <b>Din ke hisaab se</b> (cmds / users)\n${trend.map((x) => `${x.day.slice(5)} ${bars(x.c, mx)} ${x.c}/${x.u}`).join("\n") || "—"}\n\n` +
     `⏰ Peak time (IST): ${g(9).map((x) => `${x.hr}:00 (${x.c})`).join(", ") || "—"}\n\n` +
     `🥇 <b>Top users</b>\n${g(10).map((x) => `${uref(x.uid, x.name, x.un)} — ${x.c}`).join("\n") || "—"}\n\n` +
-    `🏘 <b>Top groups</b>\n${g(11).map((x) => `${esc((x.title || String(x.cid)).slice(0, 30))} — ${x.c}`).join("\n") || "—"}\n\n` +
+    `🏘 <b>Top groups</b>\n${g(11).map((x) => `${esc(cut(x.title || String(x.cid), 30))} — ${x.c}`).join("\n") || "—"}\n\n` +
     `💎 Premium: ${pu.keys.length} personal • ${pg.keys.length} group\n💡 Pending suggestions: ${sgp.keys.length}`;
   const per = ["today", "7", "30", "all"].map((k) => B(k === String(p) ? "• " + k : k, "st:" + k));
   return { text, rows: [per, [B("👥 Users", "ls:un0"), B("🏘 Groups", "ls:gn0")], [B("🛠 Panel", "pn:m")]] };
@@ -1595,12 +1609,16 @@ async function ownerCb(q, env) {
     case "ls": {
       const mm = String(a).match(/^([ug])([nar])(\d+)$/);
       if (!mm) return;
-      const r = await listText(env, mm[1], mm[2], +mm[3]);
-      return edit(r.text, r.rows);
+      try {
+        const r = await listText(env, mm[1], mm[2], +mm[3]);
+        return tgSafe(env, "editMessageText", { chat_id: chat, message_id: mid, text: r.text.slice(0, 4000), parse_mode: "HTML", link_preview_options: { is_disabled: true }, reply_markup: KB(r.rows) });
+      } catch (e) { return sendNew("❌ Error: " + esc(String(e && e.message || e).slice(0, 300))); }
     }
     case "st": {
-      const r = await statsText(env, a);
-      return edit(r.text, r.rows);
+      try {
+        const r = await statsText(env, a);
+        return tgSafe(env, "editMessageText", { chat_id: chat, message_id: mid, text: r.text.slice(0, 4000), parse_mode: "HTML", link_preview_options: { is_disabled: true }, reply_markup: KB(r.rows) });
+      } catch (e) { return sendNew("❌ Error: " + esc(String(e && e.message || e).slice(0, 300))); }
     }
     // ----- suggestions -----
     case "sga": {
@@ -1857,9 +1875,11 @@ async function handleInner(u, env) {
     }
     if (m.chat.type !== "private") return send("Ye commands sirf private chat mein chalte hain.", null, true);
     if (cmd === "panel") return send(MAIN.text, null, true, KB(MAIN.rows));
-    if (cmd === "users" || cmd === "groups") { const r = await listText(env, cmd === "groups" ? "g" : "u", "n", 0); return send(r.text, null, true, KB(r.rows)); }
-    if (cmd === "stats") { const p = args.toLowerCase(); const r = await statsText(env, p === "today" || p === "all" ? p : String(parseInt(p) || 7)); return send(r.text, null, true, KB(r.rows)); }
-    if (cmd === "user") return send(await userDetail(env, parseInt(args)), null, true);
+    const safeSend = (r) => tgSafe(env, "sendMessage", { chat_id: m.chat.id, text: r.text.slice(0, 4000), parse_mode: "HTML", link_preview_options: { is_disabled: true }, ...(r.rows && r.rows.length ? { reply_markup: KB(r.rows) } : {}) });
+    const failMsg = (e) => send("❌ Error: " + esc(String(e && e.message || e).slice(0, 300)), null, true);
+    if (cmd === "users" || cmd === "groups") return listText(env, cmd === "groups" ? "g" : "u", "n", 0).then(safeSend).catch(failMsg);
+    if (cmd === "stats") { const p = args.toLowerCase(); return statsText(env, p === "today" || p === "all" ? p : String(parseInt(p) || 7)).then(safeSend).catch(failMsg); }
+    if (cmd === "user") return userDetail(env, parseInt(args)).then((t) => safeSend({ text: t })).catch(failMsg);
     if (cmd === "syncusers") return syncUsers(env, (t) => send(t, null, true));
     return admin(cmd, args, env, (t) => send(t, null, true));
   }
